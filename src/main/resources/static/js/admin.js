@@ -16,6 +16,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     await cargarComercios();
     await cargarMunicipios();
+    await cargarPlanes();
     await cargarSolicitudes();
 
     actualizarVistaPreviaEnVivo();
@@ -355,7 +356,7 @@ window.cancelarEdicionComercio = function() {
     sincronizarMockupConPrimeraFoto();
     actualizarVistaPreviaEnVivo();
     document.getElementById('btn-cancelar-comercio').style.display = 'none';
-    document.getElementById('btn-submit-comercio').textContent = 'Guardar en Firebase';
+    document.getElementById('btn-submit-comercio').textContent = 'Guardar y Publicar';
 };
 
 window.editarComercio = function(id) {
@@ -376,6 +377,7 @@ window.editarComercio = function(id) {
     document.getElementById('precioDesde').value = com.precioDesde || '';
     document.getElementById('llamativo').value = (com.servicios || []).join(', ');
     document.getElementById('propietarioUid').value = com.propietarioUid || '';
+    document.getElementById('plan').value = com.planId || '';
 
     imagenesExistentes = Array.isArray(com.imagenUrls) ? [...com.imagenUrls] : [];
     archivosParaSubir = [];
@@ -424,7 +426,7 @@ document.getElementById('formAgregarNegocio')?.addEventListener('submit', async 
                 delete comercio.actualizadoEn;
             }
         } else {
-            comercio.estado = 'pendiente';
+            comercio.estado = 'publicado';
             comercio.destacado = false;
         }
 
@@ -439,6 +441,7 @@ document.getElementById('formAgregarNegocio')?.addEventListener('submit', async 
         comercio.precioDesde = parseFloat(document.getElementById('precioDesde').value) || 0;
         comercio.servicios = document.getElementById('llamativo').value.split(',').map(s => s.trim()).filter(Boolean);
         comercio.propietarioUid = document.getElementById('propietarioUid').value;
+        comercio.planId = document.getElementById('plan').value;
         comercio.imagenUrls = todasLasUrls;
 
         const url = id ? `/api/comercios/${id}` : '/api/comercios';
@@ -487,7 +490,35 @@ window.publicarComercio = async function(id) {
 
 
 // ==========================================
-// 5. MUNICIPIOS Y ATRACTIVOS
+// 5. PLANES DE COMERCIO
+// ==========================================
+let planesCache = [];
+
+async function cargarPlanes() {
+    try {
+        const respuesta = await fetchAutenticado('/api/planes');
+        planesCache = await respuesta.json();
+        renderPlanes();
+    } catch (error) {
+        console.error('Error cargando planes:', error);
+    }
+}
+
+function renderPlanes() {
+    const selectPlan = document.getElementById('plan');
+    if (!selectPlan) return;
+
+    selectPlan.innerHTML = '<option value="">Selecciona plan...</option>';
+    planesCache.forEach(plan => {
+        const option = document.createElement('option');
+        option.value = plan.id;
+        option.textContent = plan.nombre;
+        selectPlan.appendChild(option);
+    });
+}
+
+// ==========================================
+// 6. MUNICIPIOS Y ATRACTIVOS
 // ==========================================
 let lugaresCache = [];
 
@@ -1138,7 +1169,7 @@ window.abrirModalSolicitudesAprobadas = async function() {
                         📍 ${s.municipio || 'Sin municipio'} · ${s.categoria || 'Sin categoría'}
                     </p>
                     <p style="margin: 4px 0 0; font-size: 11px; color: #94A3B8;">
-                        👤 ${s.nombreCompleto || 'Sin propietario'} · 📞 ${s.telefono || 'Sin teléfono'}
+                        📋 Plan: ${s.planNombre || s.planId || 'Sin plan'} · 👤 ${s.nombreCompleto || 'Sin propietario'}
                     </p>
                 </div>
                 <div style="color: #4F46E5; display: flex; align-items: center;">
@@ -1164,15 +1195,131 @@ window.cargarSolicitudEnFormulario = async function(solicitudId) {
     const solicitud = solicitudesAprobadasCache.find(s => s.id === solicitudId);
     if (!solicitud) return;
 
+    // Asegurar que los planes estén cargados
+    if (planesCache.length === 0) {
+        await cargarPlanes();
+    }
+
+    // Asegurar que los municipios estén cargados
+    if (lugaresCache.length === 0) {
+        await cargarMunicipios();
+    }
+
     // Rellenar formulario con datos de la solicitud
+    console.log('Datos de la solicitud:', solicitud);
+    console.log('Categoría:', solicitud.categoria);
+    console.log('Plan ID:', solicitud.planId);
+    console.log('Planes disponibles:', planesCache);
+    console.log('IDs de planes:', planesCache.map(p => p.id));
+
+    // Mapeo de categorías (de solicitud a select del formulario)
+    const mapeoCategorias = {
+        'restaurante_comida': 'Restaurante / Comida Típica',
+        'cafeteria_bar': 'Cafetería / Bar',
+        'hostal_hotel': 'Hostal / Hotel / Cabañas',
+        'hotel_cabanas': 'Hostal / Hotel / Cabañas',
+        'atractivo_natural': 'Atractivo Natural / Cascada',
+        'artesanias': 'Artesanías / Souvenirs',
+        'tours_aventura': 'Tours / Aventura'
+    };
+
+    const categoriaMapeada = mapeoCategorias[solicitud.categoria] || solicitud.categoria;
+
+    console.log('Categoría original:', solicitud.categoria);
+    console.log('Categoría mapeada:', categoriaMapeada);
+
+    // Asignar categoría
+    const selectTipo = document.getElementById('tipo');
+    console.log('Select tipo existe:', !!selectTipo);
+    console.log('Opciones en select tipo:', selectTipo.options.length);
+
+    // Ver valores exactos de cada opción
+    for (let i = 0; i < selectTipo.options.length; i++) {
+        console.log(`Opción ${i}: value="${selectTipo.options[i].value}", text="${selectTipo.options[i].text}"`);
+    }
+
+    // Asignar directamente
+    selectTipo.value = categoriaMapeada;
+    console.log('Valor asignado a select tipo:', selectTipo.value);
+    console.log('selectedIndex:', selectTipo.selectedIndex);
+
+    // Forzar actualización visual
+    setTimeout(() => {
+        selectTipo.value = categoriaMapeada;
+        console.log('Valor después de setTimeout:', selectTipo.value);
+    }, 10);
+
+    // Mapeo de planes (de solicitud a select del formulario)
+    const mapeoPlanes = {
+        'presencia_basica': 'Presencia Básica',
+        'socio_turismap': 'Socio TurisMap',
+        'socio_premium': 'Socio Premium'
+    };
+
+    // Intentar asignar el plan por ID primero
+    let planIdAsignar = solicitud.planId || '';
+
+    // Si el ID no coincide con ningún plan disponible, buscar por nombre
+    if (planIdAsignar && planesCache.length > 0) {
+        const planPorId = planesCache.find(p => p.id === planIdAsignar);
+        if (!planPorId && solicitud.planNombre) {
+            // Buscar por nombre mapeado
+            const nombreMapeado = mapeoPlanes[planIdAsignar] || solicitud.planNombre;
+            const planPorNombre = planesCache.find(p => p.nombre === nombreMapeado);
+            if (planPorNombre) {
+                planIdAsignar = planPorNombre.id || planPorNombre.nombre;
+                console.log('Plan encontrado por nombre:', nombreMapeado, 'ID:', planIdAsignar);
+            }
+        }
+    }
+
+    // Si no se encontró por ID, intentar buscar directamente por nombre del plan en solicitud
+    if (!planIdAsignar && solicitud.planNombre) {
+        const nombreMapeado = mapeoPlanes[solicitud.planId] || solicitud.planNombre;
+        const planPorNombre = planesCache.find(p => p.nombre === nombreMapeado);
+        if (planPorNombre) {
+            planIdAsignar = planPorNombre.id || planPorNombre.nombre;
+            console.log('Plan encontrado por nombre directo:', nombreMapeado, 'ID:', planIdAsignar);
+        }
+    }
+
     document.getElementById('nombre').value = solicitud.nombreNegocio || '';
-    document.getElementById('tipo').value = solicitud.categoria || '';
     document.getElementById('descripcion').value = solicitud.descripcion || '';
     document.getElementById('direccion').value = solicitud.direccion || '';
     document.getElementById('telefono').value = solicitud.telefono || '';
     document.getElementById('sitioWeb').value = solicitud.sitioWeb || '';
     document.getElementById('horario').value = solicitud.horario || '';
     document.getElementById('propietarioUid').value = solicitud.propietarioUid || '';
+
+    // Asignar plan
+    const selectPlan = document.getElementById('plan');
+    console.log('Select plan existe:', !!selectPlan);
+    console.log('Opciones en select plan:', selectPlan.options.length);
+    console.log('Plan ID a asignar:', planIdAsignar);
+
+    // Ver valores exactos de cada opción del plan
+    for (let i = 0; i < selectPlan.options.length; i++) {
+        console.log(`Plan opción ${i}: value="${selectPlan.options[i].value}", text="${selectPlan.options[i].text}"`);
+    }
+
+    // Como todos los values son null, seleccionar por índice basado en el nombre
+    let planIndex = -1;
+    for (let i = 0; i < selectPlan.options.length; i++) {
+        if (selectPlan.options[i].text === planIdAsignar) {
+            planIndex = i;
+            break;
+        }
+    }
+
+    if (planIndex >= 0) {
+        selectPlan.selectedIndex = planIndex;
+        console.log('Plan seleccionado por índice:', planIndex);
+    } else {
+        console.warn('No se encontró plan con nombre:', planIdAsignar);
+    }
+
+    console.log('Valor asignado a select plan:', selectPlan.value);
+    console.log('selectedIndex plan:', selectPlan.selectedIndex);
 
     // Buscar lugarId correspondiente al nombre del municipio
     if (solicitud.municipio && lugaresCache.length > 0) {
