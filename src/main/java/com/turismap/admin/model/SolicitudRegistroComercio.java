@@ -32,6 +32,6 @@ public class SolicitudRegistroComercio {
     private String planId;        // ID del plan: "presencia_basica", "socio_turismap", "socio_premium"
     private String planNombre;    // Nombre del plan para referencia
     private String propietarioUid;
-    private String estado;        // "PENDIENTE", "APROBADO", "RECHAZADO"
+    private String estado;        // PENDIENTE, APROBADO, RECHAZADO, COMERCIO_REGISTRADO, COMERCIO_REGISTRADO_Y_PUBLICADO
     private String fechaRegistro; // Fecha ISO-8601
 }

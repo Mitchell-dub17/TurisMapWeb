@@ -94,7 +94,8 @@ async function fetchAutenticado(url, opciones = {}) {
     }
 
     if (!respuesta.ok) {
-        throw new Error(`Error HTTP: ${respuesta.status}`);
+        const detalle = await respuesta.text();
+        throw new Error(detalle || `Error HTTP: ${respuesta.status}`);
     }
 
     return respuesta;
@@ -350,6 +351,7 @@ function renderComercios() {
 window.cancelarEdicionComercio = function() {
     document.getElementById('formAgregarNegocio').reset();
     document.getElementById('comercio-id').value = '';
+    document.getElementById('solicitud-id').value = '';
     archivosParaSubir = [];
     imagenesExistentes = [];
     renderizarMiniaturas();
@@ -395,6 +397,12 @@ document.getElementById('formAgregarNegocio')?.addEventListener('submit', async 
     e.preventDefault();
     const btn = document.getElementById('btn-submit-comercio');
     const id = document.getElementById('comercio-id').value;
+    const planSeleccionado = document.getElementById('plan').value;
+
+    if (!id && (!planSeleccionado || ['null', 'undefined'].includes(planSeleccionado.toLowerCase()))) {
+        alert('Selecciona un plan válido antes de registrar el comercio.');
+        return;
+    }
 
     btn.disabled = true;
     btn.textContent = archivosParaSubir.length > 0 ? 'Subiendo archivos y guardando...' : 'Guardando cambios...';
@@ -441,11 +449,17 @@ document.getElementById('formAgregarNegocio')?.addEventListener('submit', async 
         comercio.precioDesde = parseFloat(document.getElementById('precioDesde').value) || 0;
         comercio.servicios = document.getElementById('llamativo').value.split(',').map(s => s.trim()).filter(Boolean);
         comercio.propietarioUid = document.getElementById('propietarioUid').value;
-        comercio.planId = document.getElementById('plan').value;
+        comercio.planId = planSeleccionado;
         comercio.imagenUrls = todasLasUrls;
 
-        const url = id ? `/api/comercios/${id}` : '/api/comercios';
+        const solicitudId = document.getElementById('solicitud-id').value;
+        let url = id ? `/api/comercios/${id}` : '/api/comercios';
         const method = id ? 'PUT' : 'POST';
+
+        // Si es un nuevo comercio y hay un solicitudId, agregarlo como parámetro de query
+        if (!id && solicitudId) {
+            url += `?solicitudId=${encodeURIComponent(solicitudId)}`;
+        }
 
         await fetchAutenticado(url, {
             method: method,
@@ -455,13 +469,15 @@ document.getElementById('formAgregarNegocio')?.addEventListener('submit', async 
         alert(id ? 'Comercio actualizado correctamente.' : 'Negocio registrado con imágenes exitosamente.');
         cancelarEdicionComercio();
         await cargarComercios();
+        await cargarSolicitudes();
+        await actualizarBadgeSolicitudesPendientes();
 
         if (id) {
             await cambiarVista('registrados');
         }
     } catch (error) {
         console.error('Error al procesar el negocio:', error);
-        alert('Error al guardar el comercio en la base de datos.');
+        alert(error.message || 'Error al guardar el comercio en la base de datos.');
     } finally {
         btn.disabled = false;
         btn.textContent = document.getElementById('comercio-id').value ? 'Guardar Cambios' : 'Guardar en Firebase';
@@ -481,10 +497,15 @@ window.eliminarComercio = async function(id) {
 window.publicarComercio = async function(id) {
     if (!confirm('¿Publicar este comercio para la aplicación móvil?')) return;
     try {
-        await fetchAutenticado(`/api/comercios/${id}/publicar`, { method: 'PUT' });
+        const respuesta = await fetchAutenticado(`/api/comercios/${id}/publicar`, { method: 'PUT' });
+        if (!respuesta.ok) {
+            throw new Error(await respuesta.text() || 'Error al publicar comercio.');
+        }
         await cargarComercios();
+        await cargarSolicitudes();
+        await actualizarBadgeSolicitudesPendientes();
     } catch (e) {
-        alert('Error al publicar comercio');
+        alert(e.message || 'Error al publicar comercio');
     }
 };
 
@@ -864,6 +885,9 @@ function actualizarKpis() {
     const pendientes = solicitudesCache.filter(s => (s.estado || 'PENDIENTE') === 'PENDIENTE').length;
     const aprobadas = solicitudesCache.filter(s => s.estado === 'APROBADO').length;
     const rechazadas = solicitudesCache.filter(s => s.estado === 'RECHAZADO').length;
+    const registrados = solicitudesCache.filter(s =>
+        ['COMERCIO_REGISTRADO', 'COMERCIO_REGISTRADO_Y_PUBLICADO'].includes(s.estado)
+    ).length;
 
     const elTotal = document.getElementById('kpi-total');
     const elPend = document.getElementById('kpi-pendientes');
@@ -917,9 +941,23 @@ function renderizarTablaSolicitudes(lista) {
         let statusClass = 'status-pending';
         if (estado === 'APROBADO') statusClass = 'status-approved';
         if (estado === 'RECHAZADO') statusClass = 'status-rejected';
+        if (estado === 'COMERCIO_REGISTRADO' || estado === 'COMERCIO_REGISTRADO_Y_PUBLICADO') {
+            statusClass = 'status-registered';
+        }
 
         const inicial = (s.nombreNegocio || 'N').charAt(0).toUpperCase();
         const telefonoLimpio = (s.telefono || '').replace(/\D/g, '');
+        const etiquetaEstado = {
+            PENDIENTE: 'Pendiente',
+            APROBADO: 'Aprobada',
+            RECHAZADO: 'Rechazada',
+            COMERCIO_REGISTRADO: 'Comercio registrado',
+            COMERCIO_REGISTRADO_Y_PUBLICADO: 'Comercio registrado y publicado'
+        }[estado] || estado;
+        const estadoFinalizado = [
+            'COMERCIO_REGISTRADO',
+            'COMERCIO_REGISTRADO_Y_PUBLICADO'
+        ].includes(estado);
 
         tr.innerHTML = `
             <td>
@@ -948,7 +986,7 @@ function renderizarTablaSolicitudes(lista) {
             <td>
                 <span class="status-pill ${statusClass}">
                     <span class="status-dot"></span>
-                    ${estado}
+                    ${etiquetaEstado}
                 </span>
             </td>
             <td>
@@ -956,11 +994,11 @@ function renderizarTablaSolicitudes(lista) {
                     <button class="btn-action-icon btn-ver-pro" onclick="abrirDetalleSolicitud('${s.id}')" title="Ver detalles completos">
                         👁️
                     </button>
-                    ${estado !== 'APROBADO' ? `
+                    ${!estadoFinalizado && estado !== 'APROBADO' ? `
                     <button class="btn-action-icon btn-validar-pro" onclick="cambiarEstadoSolicitud('${s.id}', 'APROBADO')" title="Aprobar establecimiento">
                         ✓ Validar
                     </button>` : ''}
-                    ${estado !== 'RECHAZADO' ? `
+                    ${!estadoFinalizado && estado !== 'RECHAZADO' ? `
                     <button class="btn-action-icon btn-rechazar-pro" onclick="cambiarEstadoSolicitud('${s.id}', 'RECHAZADO')" title="Descartar solicitud">
                         ✕
                     </button>` : ''}
@@ -1059,11 +1097,31 @@ window.abrirDetalleSolicitud = function(id) {
         </a>`;
 
     const contenedorAcciones = document.getElementById('modal-det-acciones');
-    contenedorAcciones.innerHTML = `
-        <button type="button" class="btn-secondary" onclick="cerrarDetalleSolicitud()">Cerrar</button>
-        <button type="button" class="btn-danger" onclick="cambiarEstadoSolicitud('${s.id}', 'RECHAZADO'); cerrarDetalleSolicitud();">Rechazar</button>
-        <button type="button" class="btn-primary" style="background:#00D166; color:#000;" onclick="cambiarEstadoSolicitud('${s.id}', 'APROBADO'); cerrarDetalleSolicitud();">✓ Validar y Aprobar</button>
-    `;
+    const estadoFinalizado = [
+        'COMERCIO_REGISTRADO',
+        'COMERCIO_REGISTRADO_Y_PUBLICADO'
+    ].includes(s.estado);
+    contenedorAcciones.replaceChildren();
+    const botonCerrar = document.createElement('button');
+    botonCerrar.type = 'button';
+    botonCerrar.className = 'btn-secondary';
+    botonCerrar.textContent = 'Cerrar';
+    botonCerrar.addEventListener('click', cerrarDetalleSolicitud);
+    contenedorAcciones.appendChild(botonCerrar);
+    if (!estadoFinalizado) {
+        const botonRechazar = document.createElement('button');
+        botonRechazar.type = 'button';
+        botonRechazar.className = 'btn-danger';
+        botonRechazar.textContent = 'Rechazar';
+        botonRechazar.addEventListener('click', () => cambiarEstadoSolicitud(s.id, 'RECHAZADO'));
+        const botonAprobar = document.createElement('button');
+        botonAprobar.type = 'button';
+        botonAprobar.className = 'btn-primary';
+        botonAprobar.style.cssText = 'background:#00D166; color:#000;';
+        botonAprobar.textContent = '✓ Validar y Aprobar';
+        botonAprobar.addEventListener('click', () => cambiarEstadoSolicitud(s.id, 'APROBADO'));
+        contenedorAcciones.append(botonRechazar, botonAprobar);
+    }
 
     document.getElementById('modal-detalle-solicitud').classList.add('active');
 };
@@ -1076,12 +1134,17 @@ window.cambiarEstadoSolicitud = async function(id, nuevoEstado) {
     if (!confirm(`¿Estás seguro de marcar esta solicitud como ${nuevoEstado}?`)) return;
 
     try {
-        await fetchAutenticado(`/api/solicitudes/admin/${id}/estado?estado=${nuevoEstado}`, {
+        const respuesta = await fetchAutenticado(`/api/solicitudes/admin/${id}/estado?estado=${nuevoEstado}`, {
             method: 'PATCH'
         });
+        if (!respuesta.ok) {
+            throw new Error(await respuesta.text() || 'No se pudo actualizar el estado.');
+        }
         await cargarSolicitudes();
+        await actualizarBadgeSolicitudesPendientes();
+        cerrarDetalleSolicitud();
     } catch (e) {
-        alert('No se pudo actualizar el estado de la solicitud.');
+        alert(e.message || 'No se pudo actualizar el estado de la solicitud.');
     }
 };
 
@@ -1256,31 +1319,19 @@ window.cargarSolicitudEnFormulario = async function(solicitudId) {
         'socio_premium': 'Socio Premium'
     };
 
-    // Intentar asignar el plan por ID primero
     let planIdAsignar = solicitud.planId || '';
-
-    // Si el ID no coincide con ningún plan disponible, buscar por nombre
-    if (planIdAsignar && planesCache.length > 0) {
-        const planPorId = planesCache.find(p => p.id === planIdAsignar);
-        if (!planPorId && solicitud.planNombre) {
-            // Buscar por nombre mapeado
-            const nombreMapeado = mapeoPlanes[planIdAsignar] || solicitud.planNombre;
-            const planPorNombre = planesCache.find(p => p.nombre === nombreMapeado);
-            if (planPorNombre) {
-                planIdAsignar = planPorNombre.id || planPorNombre.nombre;
-                console.log('Plan encontrado por nombre:', nombreMapeado, 'ID:', planIdAsignar);
-            }
-        }
+    let planSeleccionado = planesCache.find(plan =>
+        plan.id === planIdAsignar &&
+        !['null', 'undefined'].includes(String(plan.id).toLowerCase())
+    );
+    if (!planSeleccionado && solicitud.planNombre) {
+        const nombrePlan = mapeoPlanes[planIdAsignar] || solicitud.planNombre;
+        planSeleccionado = planesCache.find(plan => plan.nombre === nombrePlan);
+        planIdAsignar = planSeleccionado?.id || '';
     }
-
-    // Si no se encontró por ID, intentar buscar directamente por nombre del plan en solicitud
-    if (!planIdAsignar && solicitud.planNombre) {
-        const nombreMapeado = mapeoPlanes[solicitud.planId] || solicitud.planNombre;
-        const planPorNombre = planesCache.find(p => p.nombre === nombreMapeado);
-        if (planPorNombre) {
-            planIdAsignar = planPorNombre.id || planPorNombre.nombre;
-            console.log('Plan encontrado por nombre directo:', nombreMapeado, 'ID:', planIdAsignar);
-        }
+    if (!planSeleccionado || !planIdAsignar) {
+        alert('No se pudo identificar el plan de esta solicitud. Actualiza los planes o corrige la solicitud antes de continuar.');
+        return;
     }
 
     document.getElementById('nombre').value = solicitud.nombreNegocio || '';
@@ -1290,6 +1341,7 @@ window.cargarSolicitudEnFormulario = async function(solicitudId) {
     document.getElementById('sitioWeb').value = solicitud.sitioWeb || '';
     document.getElementById('horario').value = solicitud.horario || '';
     document.getElementById('propietarioUid').value = solicitud.propietarioUid || '';
+    document.getElementById('solicitud-id').value = solicitud.id || '';
 
     // Asignar plan
     const selectPlan = document.getElementById('plan');
@@ -1297,29 +1349,7 @@ window.cargarSolicitudEnFormulario = async function(solicitudId) {
     console.log('Opciones en select plan:', selectPlan.options.length);
     console.log('Plan ID a asignar:', planIdAsignar);
 
-    // Ver valores exactos de cada opción del plan
-    for (let i = 0; i < selectPlan.options.length; i++) {
-        console.log(`Plan opción ${i}: value="${selectPlan.options[i].value}", text="${selectPlan.options[i].text}"`);
-    }
-
-    // Como todos los values son null, seleccionar por índice basado en el nombre
-    let planIndex = -1;
-    for (let i = 0; i < selectPlan.options.length; i++) {
-        if (selectPlan.options[i].text === planIdAsignar) {
-            planIndex = i;
-            break;
-        }
-    }
-
-    if (planIndex >= 0) {
-        selectPlan.selectedIndex = planIndex;
-        console.log('Plan seleccionado por índice:', planIndex);
-    } else {
-        console.warn('No se encontró plan con nombre:', planIdAsignar);
-    }
-
-    console.log('Valor asignado a select plan:', selectPlan.value);
-    console.log('selectedIndex plan:', selectPlan.selectedIndex);
+    selectPlan.value = planIdAsignar;
 
     // Buscar lugarId correspondiente al nombre del municipio
     if (solicitud.municipio && lugaresCache.length > 0) {

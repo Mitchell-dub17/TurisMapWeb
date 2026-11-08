@@ -29,13 +29,33 @@ public class ComercioController {
     @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
     public CompletableFuture<ResponseEntity<?>> crearComercio(
             @Valid @RequestBody Comercio comercio,
+            @RequestParam(required = false) String solicitudId,
             Authentication authentication) {
         log.info("Creando comercio: {}", comercio.getNombre());
-        
-        return comercioService.crearComercio(comercio)
-                .<ResponseEntity<?>>thenApply(created -> ResponseEntity.ok(created))
+
+        if (solicitudId != null && !solicitudId.isBlank() && esCliente(authentication)) {
+            return CompletableFuture.completedFuture(ResponseEntity.status(403)
+                    .body("Solo un administrador puede registrar un comercio desde una solicitud."));
+        }
+
+        CompletableFuture<Comercio> creacion = solicitudId == null || solicitudId.isBlank()
+                ? comercioService.crearComercio(comercio)
+                : comercioService.crearComercioDesdeSolicitud(comercio, solicitudId);
+
+        return creacion
+                .<ResponseEntity<?>>thenApply(ResponseEntity::ok)
                 .exceptionally(ex -> {
-                    log.error("Error al crear comercio: {}", ex.getMessage());
+                    Throwable cause = ex;
+                    while (cause.getCause() != null && cause.getCause() != cause) {
+                        cause = cause.getCause();
+                    }
+                    if (cause instanceof IllegalArgumentException) {
+                        return ResponseEntity.badRequest().body(cause.getMessage());
+                    }
+                    if (cause instanceof IllegalStateException) {
+                        return ResponseEntity.status(409).body(cause.getMessage());
+                    }
+                    log.error("Error al crear comercio", ex);
                     return ResponseEntity.status(500).body("Error al crear comercio");
                 });
     }

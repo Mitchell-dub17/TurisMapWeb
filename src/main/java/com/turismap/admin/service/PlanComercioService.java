@@ -6,9 +6,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 @Slf4j
 @Service
@@ -36,7 +38,23 @@ public class PlanComercioService {
     }
 
     public CompletableFuture<List<PlanComercio>> obtenerTodosLosPlanes() {
-        return firestoreRepository.findAll(COLLECTION, PlanComercio.class);
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                var documentos = firestoreRepository.getCollection(COLLECTION).get().get();
+                List<PlanComercio> planes = new ArrayList<>();
+                documentos.getDocuments().forEach(documento -> {
+                    PlanComercio plan = documento.toObject(PlanComercio.class);
+                    if (plan != null) {
+                        plan.setId(documento.getId());
+                        planes.add(plan);
+                    }
+                });
+                return planes;
+            } catch (Exception e) {
+                log.error("Error al obtener planes con sus IDs de Firestore", e);
+                throw new CompletionException(e);
+            }
+        });
     }
 
     public CompletableFuture<PlanComercio> actualizarPlan(String id, PlanComercio plan) {

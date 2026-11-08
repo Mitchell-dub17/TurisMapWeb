@@ -140,8 +140,21 @@ public class SolicitudController {
                 .<ResponseEntity<?>>thenApply(ok -> ok
                         ? ResponseEntity.ok(Map.of("mensaje", "Estado actualizado correctamente"))
                         : ResponseEntity.status(HttpStatus.NOT_FOUND).body("No se encontró la solicitud"))
-                .exceptionally(ex -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                        .body("Error al actualizar estado"));
+                .exceptionally(ex -> {
+                    Throwable cause = ex;
+                    while (cause.getCause() != null && cause.getCause() != cause) {
+                        cause = cause.getCause();
+                    }
+                    if (cause instanceof IllegalArgumentException) {
+                        return ResponseEntity.badRequest().body(cause.getMessage());
+                    }
+                    if (cause instanceof IllegalStateException) {
+                        return ResponseEntity.status(HttpStatus.CONFLICT).body(cause.getMessage());
+                    }
+                    log.error("Error al actualizar estado de la solicitud {}", id, ex);
+                    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                            .body("Error al actualizar estado");
+                });
     }
 
     private String extraerPropietarioUid(String authorization) {

@@ -15,6 +15,8 @@ import java.util.List;
 @AllArgsConstructor
 public class Comercio {
     private String id;
+
+    private String solicitudId;
     
     @NotBlank(message = "El propietario UID es obligatorio")
     private String propietarioUid;
