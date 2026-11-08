@@ -18,7 +18,9 @@ public class Comercio {
     
     @NotBlank(message = "El propietario UID es obligatorio")
     private String propietarioUid;
-    
+
+    private String planId;
+
     private String lugarId;
     
     @NotBlank(message = "El nombre es obligatorio")
