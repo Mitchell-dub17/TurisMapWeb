@@ -1056,3 +1056,144 @@ window.cambiarEstadoSolicitud = async function(id, nuevoEstado) {
 
 window.cargarSolicitudes = cargarSolicitudes;
 window.aplicarFiltrosYRenderizar = aplicarFiltrosYRenderizar;
+
+// ==========================================
+// 8. CONTROL DE MENÚ DESPLEGABLE
+// ==========================================
+window.toggleNavGroup = function(groupId) {
+    const group = document.getElementById('nav-group-' + groupId);
+    if (group) {
+        group.classList.toggle('open');
+    }
+};
+
+// Abrir el grupo de negocios por defecto al cargar
+document.addEventListener('DOMContentLoaded', () => {
+    const negociosGroup = document.getElementById('nav-group-negocios');
+    if (negociosGroup) {
+        negociosGroup.classList.add('open');
+    }
+
+    // Cargar contador de solicitudes aprobadas pendientes
+    actualizarBadgeSolicitudesPendientes();
+});
+
+// ==========================================
+// 9. CARGAR SOLICITUDES APROBADAS EN FORMULARIO
+// ==========================================
+let solicitudesAprobadasCache = [];
+
+async function actualizarBadgeSolicitudesPendientes() {
+    try {
+        const res = await fetchAutenticado('/api/solicitudes/admin/todas');
+        const todas = await res.json();
+        const aprobadas = todas.filter(s => s.estado === 'APROBADO');
+        solicitudesAprobadasCache = aprobadas;
+
+        const badge = document.getElementById('badge-solicitudes-pendientes');
+        if (badge) {
+            if (aprobadas.length > 0) {
+                badge.textContent = aprobadas.length;
+                badge.style.display = 'inline-block';
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+    } catch (e) {
+        console.error('Error al cargar solicitudes aprobadas:', e);
+    }
+}
+
+window.abrirModalSolicitudesAprobadas = async function() {
+    await actualizarBadgeSolicitudesPendientes();
+
+    const modal = document.getElementById('modal-solicitudes-aprobadas');
+    const lista = document.getElementById('lista-solicitudes-aprobadas');
+
+    if (!modal || !lista) return;
+
+    if (solicitudesAprobadasCache.length === 0) {
+        lista.innerHTML = `
+            <div style="text-align: center; padding: 40px 20px; color: #64748B;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 16px;">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+                <p style="margin: 0; font-size: 14px;">No hay solicitudes aprobadas pendientes de procesar.</p>
+            </div>
+        `;
+    } else {
+        lista.innerHTML = solicitudesAprobadasCache.map(s => `
+            <div class="solicitud-item-card" onclick="cargarSolicitudEnFormulario('${s.id}')" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 16px; cursor: pointer; transition: all 0.2s; display: flex; gap: 12px; align-items: flex-start;">
+                <div style="width: 48px; height: 48px; background: linear-gradient(135deg, #4F46E5, #7C3AED); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; font-size: 18px; flex-shrink: 0;">
+                    ${(s.nombreNegocio || 'N').charAt(0).toUpperCase()}
+                </div>
+                <div style="flex: 1; min-width: 0;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px;">
+                        <h4 style="margin: 0; font-size: 14px; font-weight: 700; color: #0F172A;">${s.nombreNegocio || 'Sin Nombre'}</h4>
+                        <span style="background: #00D166; color: #000; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 6px; margin-left: 8px; flex-shrink: 0;">APROBADO</span>
+                    </div>
+                    <p style="margin: 4px 0 0; font-size: 12px; color: #64748B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                        📍 ${s.municipio || 'Sin municipio'} · ${s.categoria || 'Sin categoría'}
+                    </p>
+                    <p style="margin: 4px 0 0; font-size: 11px; color: #94A3B8;">
+                        👤 ${s.nombreCompleto || 'Sin propietario'} · 📞 ${s.telefono || 'Sin teléfono'}
+                    </p>
+                </div>
+                <div style="color: #4F46E5; display: flex; align-items: center;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    modal.classList.add('active');
+};
+
+window.cerrarModalSolicitudesAprobadas = function() {
+    const modal = document.getElementById('modal-solicitudes-aprobadas');
+    if (modal) {
+        modal.classList.remove('active');
+    }
+};
+
+window.cargarSolicitudEnFormulario = async function(solicitudId) {
+    const solicitud = solicitudesAprobadasCache.find(s => s.id === solicitudId);
+    if (!solicitud) return;
+
+    // Rellenar formulario con datos de la solicitud
+    document.getElementById('nombre').value = solicitud.nombreNegocio || '';
+    document.getElementById('tipo').value = solicitud.categoria || '';
+    document.getElementById('descripcion').value = solicitud.descripcion || '';
+    document.getElementById('direccion').value = solicitud.direccion || '';
+    document.getElementById('telefono').value = solicitud.telefono || '';
+    document.getElementById('sitioWeb').value = solicitud.sitioWeb || '';
+    document.getElementById('horario').value = solicitud.horario || '';
+    document.getElementById('propietarioUid').value = solicitud.propietarioUid || '';
+
+    // Buscar lugarId correspondiente al nombre del municipio
+    if (solicitud.municipio && lugaresCache.length > 0) {
+        const lugar = lugaresCache.find(l => l.nombre === solicitud.municipio);
+        if (lugar) {
+            document.getElementById('municipio').value = lugar.id;
+        } else {
+            console.warn('No se encontró lugarId para municipio:', solicitud.municipio);
+        }
+    }
+
+    // Campos no disponibles en solicitud (dejar vacíos para que el usuario los complete)
+    // - llamativo (cosas llamativas)
+    // - precioDesde
+
+    // Actualizar vista previa
+    actualizarVistaPreviaEnVivo();
+
+    // Cerrar modal
+    cerrarModalSolicitudesAprobadas();
+
+    // Mostrar confirmación
+    alert('Datos de la solicitud cargados correctamente. Revisa y completa la información antes de guardar.');
+};

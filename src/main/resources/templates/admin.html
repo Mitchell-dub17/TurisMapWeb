@@ -111,6 +111,80 @@
             box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35) !important;
         }
 
+        /* NAV GROUP STYLES */
+        .nav-group {
+            margin-bottom: 8px;
+        }
+
+        .nav-group-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            color: #94A3B8;
+            text-decoration: none;
+            font-size: 13.5px;
+            font-weight: 600;
+            border-radius: 10px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .nav-group-header:hover {
+            color: #FFFFFF;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .nav-group-header span {
+            flex: 1;
+        }
+
+        .nav-chevron {
+            transition: transform 0.2s ease;
+        }
+
+        .nav-group.open .nav-chevron {
+            transform: rotate(180deg);
+        }
+
+        .nav-group-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+            padding-left: 12px;
+        }
+
+        .nav-group.open .nav-group-content {
+            max-height: 200px;
+        }
+
+        .nav-group-content a {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 16px;
+            color: #94A3B8;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: 10px;
+            transition: all 0.2s ease;
+            margin-top: 4px;
+        }
+
+        .nav-group-content a:hover {
+            color: #FFFFFF;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .nav-group-content a.active {
+            background: #4F46E5 !important;
+            color: #FFFFFF !important;
+            font-weight: 700 !important;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35) !important;
+        }
+
         .sidebar-footer {
             padding: 16px 14px;
             border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -547,6 +621,12 @@
         .modal-overlay.active {
             display: flex !important;
         }
+
+        .solicitud-item-card:hover {
+            border-color: #4F46E5 !important;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.15) !important;
+            transform: translateY(-2px) !important;
+        }
     </style>
 </head>
 <body>
@@ -565,10 +645,23 @@
         </div>
 
         <nav>
-            <a href="javascript:void(0)" id="nav-negocios" class="active" onclick="cambiarVista('negocios')">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/><circle cx="12" cy="10" r="3"/></svg>
-                <span>Agregar Negocio</span>
-            </a>
+            <div class="nav-group" id="nav-group-negocios">
+                <div class="nav-group-header" onclick="toggleNavGroup('negocios')">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/><circle cx="12" cy="10" r="3"/></svg>
+                    <span>Gestionar Negocios</span>
+                    <svg class="nav-chevron" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </div>
+                <div class="nav-group-content" id="nav-content-negocios">
+                    <a href="javascript:void(0)" id="nav-negocios" class="active" onclick="cambiarVista('negocios')">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        <span>Agregar Negocio</span>
+                    </a>
+                    <a href="javascript:void(0)" id="nav-registrados" onclick="cambiarVista('registrados')">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>
+                        <span>Negocios Registrados</span>
+                    </a>
+                </div>
+            </div>
 
             <a href="javascript:void(0)" id="nav-municipios" onclick="cambiarVista('municipios')">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
@@ -578,11 +671,6 @@
             <a href="javascript:void(0)" id="nav-usuarios" onclick="cambiarVista('usuarios')">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 <span>Usuarios y Roles</span>
-            </a>
-
-            <a href="javascript:void(0)" id="nav-registrados" onclick="cambiarVista('registrados')">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>
-                <span>Negocios Registrados</span>
             </a>
 
             <a href="javascript:void(0)" id="nav-solicitudes" onclick="cambiarVista('solicitudes')">
@@ -613,6 +701,11 @@
                     <h1 class="page-title">Registrar en Directorio</h1>
                     <p class="page-subtitle">Añade nuevos atractivos, hoteles o restaurantes a la Ruta de las Flores.</p>
                 </div>
+                <button type="button" class="btn-secondary" id="btn-cargar-solicitud" onclick="abrirModalSolicitudesAprobadas()">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                    Cargar desde Solicitud
+                    <span class="badge-counter" id="badge-solicitudes-pendientes" style="display: none; margin-left: 8px; background: #4F46E5; color: white; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 700;">0</span>
+                </button>
             </div>
 
             <form id="formAgregarNegocio" class="form-container" novalidate>
@@ -713,7 +806,7 @@
 
                 <div class="form-actions">
                     <button type="button" id="btn-cancelar-comercio" class="btn-secondary" style="display:none;" onclick="cancelarEdicionComercio()">Cancelar Edición</button>
-                    <button type="submit" id="btn-submit-comercio" class="btn-primary">Guardar en Firebase</button>
+                    <button type="submit" id="btn-submit-comercio" class="btn-primary">Guardar y Publicar</button>
                 </div>
             </form>
 
@@ -1101,6 +1194,29 @@
         </div>
 
         <div class="modal-actions-footer" id="modal-det-acciones"></div>
+    </div>
+</div>
+
+<!-- ========================================================
+     MODAL: SELECCIONAR SOLICITUD APROBADA
+     ======================================================== -->
+<div class="modal-overlay" id="modal-solicitudes-aprobadas">
+    <div class="modal-card" style="background: #FFFFFF; border-radius: 18px; max-width: 680px; width: 90%; max-height: 80vh; display: flex; flex-direction: column; overflow: hidden;">
+        <div style="padding: 20px 24px; background: #0F172A; color: #FFFFFF; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <h3 style="font-size: 18px; font-weight: 800; margin: 0;">Solicitudes Aprobadas Pendientes</h3>
+                <small style="font-size: 12px; color: #94A3B8;">Selecciona una solicitud para cargar sus datos en el formulario</small>
+            </div>
+            <button type="button" onclick="cerrarModalSolicitudesAprobadas()" style="background: none; border: none; color: #94A3B8; font-size: 24px; cursor: pointer; line-height: 1;">&times;</button>
+        </div>
+
+        <div id="lista-solicitudes-aprobadas" style="padding: 20px 24px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 12px; background: #F8FAFC;">
+            <p style="color: #64748B; text-align: center; padding: 40px 0;">Cargando solicitudes...</p>
+        </div>
+
+        <div style="padding: 14px 24px; background: #FFFFFF; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end;">
+            <button type="button" class="btn-secondary" onclick="cerrarModalSolicitudesAprobadas()">Cancelar</button>
+        </div>
     </div>
 </div>
 
