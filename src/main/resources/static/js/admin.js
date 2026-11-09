@@ -377,7 +377,18 @@ window.editarComercio = function(id) {
     document.getElementById('precioDesde').value = com.precioDesde || '';
     document.getElementById('llamativo').value = (com.servicios || []).join(', ');
     document.getElementById('propietarioUid').value = com.propietarioUid || '';
-    document.getElementById('plan').value = com.planId || '';
+
+    // Asignación segura del plan
+    const selectPlan = document.getElementById('plan');
+    if (selectPlan) {
+        selectPlan.value = com.planId || '';
+        if (!selectPlan.value && com.planId) {
+            const pId = com.planId.toLowerCase();
+            if (pId.includes('premium')) selectPlan.value = 'socio_premium';
+            else if (pId.includes('socio')) selectPlan.value = 'socio_turismap';
+            else if (pId.includes('basic') || pId.includes('básic')) selectPlan.value = 'presencia_basica';
+        }
+    }
 
     imagenesExistentes = Array.isArray(com.imagenUrls) ? [...com.imagenUrls] : [];
     archivosParaSubir = [];
@@ -441,7 +452,20 @@ document.getElementById('formAgregarNegocio')?.addEventListener('submit', async 
         comercio.precioDesde = parseFloat(document.getElementById('precioDesde').value) || 0;
         comercio.servicios = document.getElementById('llamativo').value.split(',').map(s => s.trim()).filter(Boolean);
         comercio.propietarioUid = document.getElementById('propietarioUid').value;
-        comercio.planId = document.getElementById('plan').value;
+
+        // RESOLUCIÓN INALCANSABLE DE PLANID SIN POSIBILIDAD DE "NULL"
+        const selectPlanElem = document.getElementById('plan');
+        let planVal = selectPlanElem ? selectPlanElem.value : '';
+
+        if (!planVal || planVal === 'null' || planVal === 'undefined') {
+            const textoOpcion = selectPlanElem?.options[selectPlanElem.selectedIndex]?.text?.toLowerCase() || '';
+            if (textoOpcion.includes('premium')) planVal = 'socio_premium';
+            else if (textoOpcion.includes('socio')) planVal = 'socio_turismap';
+            else if (textoOpcion.includes('basic') || textoOpcion.includes('básic')) planVal = 'presencia_basica';
+            else planVal = null;
+        }
+        comercio.planId = planVal;
+
         comercio.imagenUrls = todasLasUrls;
 
         const url = id ? `/api/comercios/${id}` : '/api/comercios';
@@ -504,6 +528,20 @@ async function cargarPlanes() {
     }
 }
 
+function resolverIdPlan(plan) {
+    if (plan.id && plan.id !== 'null' && plan.id !== 'undefined') {
+        return plan.id;
+    }
+    if (plan.documentId && plan.documentId !== 'null' && plan.documentId !== 'undefined') {
+        return plan.documentId;
+    }
+    const nom = (plan.nombre || '').toLowerCase();
+    if (nom.includes('premium') || nom.includes('25')) return 'socio_premium';
+    if (nom.includes('socio') || nom.includes('turismap') || nom.includes('15')) return 'socio_turismap';
+    if (nom.includes('basic') || nom.includes('básic') || nom.includes('5')) return 'presencia_basica';
+    return '';
+}
+
 function renderPlanes() {
     const selectPlan = document.getElementById('plan');
     if (!selectPlan) return;
@@ -511,7 +549,7 @@ function renderPlanes() {
     selectPlan.innerHTML = '<option value="">Selecciona plan...</option>';
     planesCache.forEach(plan => {
         const option = document.createElement('option');
-        option.value = plan.id;
+        option.value = resolverIdPlan(plan);
         option.textContent = plan.nombre;
         selectPlan.appendChild(option);
     });
@@ -1098,14 +1136,12 @@ window.toggleNavGroup = function(groupId) {
     }
 };
 
-// Abrir el grupo de negocios por defecto al cargar
 document.addEventListener('DOMContentLoaded', () => {
     const negociosGroup = document.getElementById('nav-group-negocios');
     if (negociosGroup) {
         negociosGroup.classList.add('open');
     }
 
-    // Cargar contador de solicitudes aprobadas pendientes
     actualizarBadgeSolicitudesPendientes();
 });
 
@@ -1195,24 +1231,14 @@ window.cargarSolicitudEnFormulario = async function(solicitudId) {
     const solicitud = solicitudesAprobadasCache.find(s => s.id === solicitudId);
     if (!solicitud) return;
 
-    // Asegurar que los planes estén cargados
     if (planesCache.length === 0) {
         await cargarPlanes();
     }
 
-    // Asegurar que los municipios estén cargados
     if (lugaresCache.length === 0) {
         await cargarMunicipios();
     }
 
-    // Rellenar formulario con datos de la solicitud
-    console.log('Datos de la solicitud:', solicitud);
-    console.log('Categoría:', solicitud.categoria);
-    console.log('Plan ID:', solicitud.planId);
-    console.log('Planes disponibles:', planesCache);
-    console.log('IDs de planes:', planesCache.map(p => p.id));
-
-    // Mapeo de categorías (de solicitud a select del formulario)
     const mapeoCategorias = {
         'restaurante_comida': 'Restaurante / Comida Típica',
         'cafeteria_bar': 'Cafetería / Bar',
@@ -1224,63 +1250,10 @@ window.cargarSolicitudEnFormulario = async function(solicitudId) {
     };
 
     const categoriaMapeada = mapeoCategorias[solicitud.categoria] || solicitud.categoria;
-
-    console.log('Categoría original:', solicitud.categoria);
-    console.log('Categoría mapeada:', categoriaMapeada);
-
-    // Asignar categoría
     const selectTipo = document.getElementById('tipo');
-    console.log('Select tipo existe:', !!selectTipo);
-    console.log('Opciones en select tipo:', selectTipo.options.length);
-
-    // Ver valores exactos de cada opción
-    for (let i = 0; i < selectTipo.options.length; i++) {
-        console.log(`Opción ${i}: value="${selectTipo.options[i].value}", text="${selectTipo.options[i].text}"`);
-    }
-
-    // Asignar directamente
-    selectTipo.value = categoriaMapeada;
-    console.log('Valor asignado a select tipo:', selectTipo.value);
-    console.log('selectedIndex:', selectTipo.selectedIndex);
-
-    // Forzar actualización visual
-    setTimeout(() => {
+    if (selectTipo) {
         selectTipo.value = categoriaMapeada;
-        console.log('Valor después de setTimeout:', selectTipo.value);
-    }, 10);
-
-    // Mapeo de planes (de solicitud a select del formulario)
-    const mapeoPlanes = {
-        'presencia_basica': 'Presencia Básica',
-        'socio_turismap': 'Socio TurisMap',
-        'socio_premium': 'Socio Premium'
-    };
-
-    // Intentar asignar el plan por ID primero
-    let planIdAsignar = solicitud.planId || '';
-
-    // Si el ID no coincide con ningún plan disponible, buscar por nombre
-    if (planIdAsignar && planesCache.length > 0) {
-        const planPorId = planesCache.find(p => p.id === planIdAsignar);
-        if (!planPorId && solicitud.planNombre) {
-            // Buscar por nombre mapeado
-            const nombreMapeado = mapeoPlanes[planIdAsignar] || solicitud.planNombre;
-            const planPorNombre = planesCache.find(p => p.nombre === nombreMapeado);
-            if (planPorNombre) {
-                planIdAsignar = planPorNombre.id || planPorNombre.nombre;
-                console.log('Plan encontrado por nombre:', nombreMapeado, 'ID:', planIdAsignar);
-            }
-        }
-    }
-
-    // Si no se encontró por ID, intentar buscar directamente por nombre del plan en solicitud
-    if (!planIdAsignar && solicitud.planNombre) {
-        const nombreMapeado = mapeoPlanes[solicitud.planId] || solicitud.planNombre;
-        const planPorNombre = planesCache.find(p => p.nombre === nombreMapeado);
-        if (planPorNombre) {
-            planIdAsignar = planPorNombre.id || planPorNombre.nombre;
-            console.log('Plan encontrado por nombre directo:', nombreMapeado, 'ID:', planIdAsignar);
-        }
+        setTimeout(() => { selectTipo.value = categoriaMapeada; }, 10);
     }
 
     document.getElementById('nombre').value = solicitud.nombreNegocio || '';
@@ -1291,56 +1264,42 @@ window.cargarSolicitudEnFormulario = async function(solicitudId) {
     document.getElementById('horario').value = solicitud.horario || '';
     document.getElementById('propietarioUid').value = solicitud.propietarioUid || '';
 
-    // Asignar plan
+    // Asignación segura del plan
     const selectPlan = document.getElementById('plan');
-    console.log('Select plan existe:', !!selectPlan);
-    console.log('Opciones en select plan:', selectPlan.options.length);
-    console.log('Plan ID a asignar:', planIdAsignar);
+    const idLimpio = (solicitud.planId || '').toLowerCase().trim();
+    const nombreLimpio = (solicitud.planNombre || '').toLowerCase().trim();
 
-    // Ver valores exactos de cada opción del plan
-    for (let i = 0; i < selectPlan.options.length; i++) {
-        console.log(`Plan opción ${i}: value="${selectPlan.options[i].value}", text="${selectPlan.options[i].text}"`);
-    }
+    let seleccionado = false;
+    if (selectPlan) {
+        for (let i = 0; i < selectPlan.options.length; i++) {
+            const optVal = (selectPlan.options[i].value || '').toLowerCase();
+            const optText = (selectPlan.options[i].text || '').toLowerCase();
 
-    // Como todos los values son null, seleccionar por índice basado en el nombre
-    let planIndex = -1;
-    for (let i = 0; i < selectPlan.options.length; i++) {
-        if (selectPlan.options[i].text === planIdAsignar) {
-            planIndex = i;
-            break;
+            if (
+                (idLimpio && (optVal === idLimpio || idLimpio.includes(optVal) || optVal.includes(idLimpio))) ||
+                (nombreLimpio && (optText === nombreLimpio || optText.includes(nombreLimpio)))
+            ) {
+                selectPlan.selectedIndex = i;
+                seleccionado = true;
+                break;
+            }
+        }
+
+        if (!seleccionado) {
+            if (idLimpio.includes('premium') || nombreLimpio.includes('premium')) selectPlan.value = 'socio_premium';
+            else if (idLimpio.includes('socio') || nombreLimpio.includes('socio')) selectPlan.value = 'socio_turismap';
+            else if (idLimpio.includes('basic') || nombreLimpio.includes('basic') || idLimpio.includes('básic') || nombreLimpio.includes('básic')) selectPlan.value = 'presencia_basica';
         }
     }
 
-    if (planIndex >= 0) {
-        selectPlan.selectedIndex = planIndex;
-        console.log('Plan seleccionado por índice:', planIndex);
-    } else {
-        console.warn('No se encontró plan con nombre:', planIdAsignar);
-    }
-
-    console.log('Valor asignado a select plan:', selectPlan.value);
-    console.log('selectedIndex plan:', selectPlan.selectedIndex);
-
-    // Buscar lugarId correspondiente al nombre del municipio
     if (solicitud.municipio && lugaresCache.length > 0) {
-        const lugar = lugaresCache.find(l => l.nombre === solicitud.municipio);
+        const lugar = lugaresCache.find(l => l.nombre.toLowerCase().trim() === solicitud.municipio.toLowerCase().trim());
         if (lugar) {
             document.getElementById('municipio').value = lugar.id;
-        } else {
-            console.warn('No se encontró lugarId para municipio:', solicitud.municipio);
         }
     }
 
-    // Campos no disponibles en solicitud (dejar vacíos para que el usuario los complete)
-    // - llamativo (cosas llamativas)
-    // - precioDesde
-
-    // Actualizar vista previa
     actualizarVistaPreviaEnVivo();
-
-    // Cerrar modal
     cerrarModalSolicitudesAprobadas();
-
-    // Mostrar confirmación
     alert('Datos de la solicitud cargados correctamente. Revisa y completa la información antes de guardar.');
 };

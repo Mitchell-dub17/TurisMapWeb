@@ -19,23 +19,36 @@ public class ComercioService {
     private final FirestoreRepository firestoreRepository;
     private static final String COLLECTION = "comercios";
 
+    private String normalizarPlanId(String planId) {
+        if (planId == null) return null;
+        String limpio = planId.trim();
+        // Si el frontend mandó "null", "undefined" o vacío, no permitir la cadena como texto
+        if (limpio.isEmpty() || "null".equalsIgnoreCase(limpio) || "undefined".equalsIgnoreCase(limpio)) {
+            return null;
+        }
+        return limpio;
+    }
+
     public CompletableFuture<Comercio> crearComercio(Comercio comercio) {
         if (comercio.getId() == null || comercio.getId().isEmpty()) {
             comercio.setId(UUID.randomUUID().toString());
         }
-        
+
         if (comercio.getEstado() == null || comercio.getEstado().isEmpty()) {
             comercio.setEstado("pendiente");
         }
-        
+
         if (comercio.getCreadoEn() == null) {
             comercio.setCreadoEn(Timestamp.now());
         }
-        
+
         if (comercio.getActualizadoEn() == null) {
             comercio.setActualizadoEn(Timestamp.now());
         }
-        
+
+        // Saneamiento estricto del planId
+        comercio.setPlanId(normalizarPlanId(comercio.getPlanId()));
+
         return firestoreRepository.create(COLLECTION, comercio.getId(), comercio);
     }
 
@@ -50,6 +63,15 @@ public class ComercioService {
                         if (comercio.getDestacado() == null) {
                             comercio.setDestacado(existente.getDestacado());
                         }
+                        // Si en la actualización no enviaron planId o mandaron "null", preservar el que ya tenía
+                        String planNormalizado = normalizarPlanId(comercio.getPlanId());
+                        if (planNormalizado == null) {
+                            comercio.setPlanId(existente.getPlanId());
+                        } else {
+                            comercio.setPlanId(planNormalizado);
+                        }
+                    } else {
+                        comercio.setPlanId(normalizarPlanId(comercio.getPlanId()));
                     }
                     comercio.setId(id);
                     comercio.setActualizadoEn(Timestamp.now());
