@@ -381,6 +381,12 @@ window.editarComercio = function(id) {
     document.getElementById('propietarioUid').value = com.propietarioUid || '';
     document.getElementById('plan').value = com.planId || '';
 
+    // Cargar coordenadas si existen
+    if (com.coordenadas) {
+        document.getElementById('latitud').value = com.coordenadas.latitud || '';
+        document.getElementById('longitud').value = com.coordenadas.longitud || '';
+    }
+
     imagenesExistentes = Array.isArray(com.imagenUrls) ? [...com.imagenUrls] : [];
     archivosParaSubir = [];
     renderizarMiniaturas();
@@ -451,6 +457,16 @@ document.getElementById('formAgregarNegocio')?.addEventListener('submit', async 
         comercio.propietarioUid = document.getElementById('propietarioUid').value;
         comercio.planId = planSeleccionado;
         comercio.imagenUrls = todasLasUrls;
+
+        // Agregar coordenadas si están presentes
+        const latitud = parseFloat(document.getElementById('latitud').value);
+        const longitud = parseFloat(document.getElementById('longitud').value);
+        if (!isNaN(latitud) && !isNaN(longitud)) {
+            comercio.coordenadas = {
+                latitud: latitud,
+                longitud: longitud
+            };
+        }
 
         const solicitudId = document.getElementById('solicitud-id').value;
         let url = id ? `/api/comercios/${id}` : '/api/comercios';
@@ -1342,6 +1358,12 @@ window.cargarSolicitudEnFormulario = async function(solicitudId) {
     document.getElementById('horario').value = solicitud.horario || '';
     document.getElementById('propietarioUid').value = solicitud.propietarioUid || '';
     document.getElementById('solicitud-id').value = solicitud.id || '';
+
+    // Cargar coordenadas desde la solicitud
+    if (solicitud.coordenadas) {
+        document.getElementById('latitud').value = solicitud.coordenadas.latitud || '';
+        document.getElementById('longitud').value = solicitud.coordenadas.longitud || '';
+    }
 
     // Asignar plan
     const selectPlan = document.getElementById('plan');

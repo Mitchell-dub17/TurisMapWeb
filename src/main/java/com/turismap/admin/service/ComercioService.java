@@ -7,6 +7,7 @@ import com.google.cloud.firestore.Firestore;
 import com.google.cloud.firestore.QueryDocumentSnapshot;
 import com.google.firebase.cloud.FirestoreClient;
 import com.turismap.admin.model.Comercio;
+import com.turismap.admin.model.Coordenadas;
 import com.turismap.admin.repository.FirestoreRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -384,6 +385,21 @@ public class ComercioService {
         comercio.setActualizadoEn(datos.get("actualizadoEn") instanceof Timestamp timestamp ? timestamp : null);
         comercio.setServicios(listaStrings(datos.get("servicios")));
         comercio.setImagenUrls(listaStrings(datos.get("imagenUrls")));
+
+        // Mapear coordenadas
+        Object coordenadasObj = datos.get("coordenadas");
+        if (coordenadasObj instanceof Map<?, ?> mapaCoordenadas) {
+            Object lat = mapaCoordenadas.get("latitud");
+            Object lng = mapaCoordenadas.get("longitud");
+            if (lat != null || lng != null) {
+                Coordenadas coordenadas = Coordenadas.builder()
+                        .latitud(lat instanceof Number ? ((Number) lat).doubleValue() : null)
+                        .longitud(lng instanceof Number ? ((Number) lng).doubleValue() : null)
+                        .build();
+                comercio.setCoordenadas(coordenadas);
+            }
+        }
+
         return comercio;
     }
 

@@ -47,9 +47,11 @@ public class Comercio {
     
     private List<String> servicios;
     private List<String> imagenUrls;
-    
+
     private Boolean destacado;
-    
+
+    private Coordenadas coordenadas;
+
     private Timestamp creadoEn;
     private Timestamp actualizadoEn;
 }
