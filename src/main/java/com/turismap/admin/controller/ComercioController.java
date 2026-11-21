@@ -13,6 +13,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 @Slf4j
@@ -31,12 +32,16 @@ public class ComercioController {
             @Valid @RequestBody Comercio comercio,
             Authentication authentication) {
         log.info("Creando comercio: {}", comercio.getNombre());
-        
+
         return comercioService.crearComercio(comercio)
-                .<ResponseEntity<?>>thenApply(created -> ResponseEntity.ok(created))
+                .<ResponseEntity<?>>thenApply(ResponseEntity::ok)
                 .exceptionally(ex -> {
-                    log.error("Error al crear comercio: {}", ex.getMessage());
-                    return ResponseEntity.status(500).body("Error al crear comercio");
+                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    log.error("Error al crear comercio: {}", cause.getMessage());
+                    if (cause instanceof IllegalArgumentException || cause instanceof IllegalStateException) {
+                        return ResponseEntity.badRequest().body(Map.of("error", cause.getMessage()));
+                    }
+                    return ResponseEntity.status(500).body(Map.of("error", "Error interno al crear comercio: " + cause.getMessage()));
                 });
     }
 
@@ -63,26 +68,52 @@ public class ComercioController {
                         if (!propietarioUid.equals(existente.getPropietarioUid())) {
                             return CompletableFuture.completedFuture(ResponseEntity.status(403).build());
                         }
+
+                        // Protección de metadatos y vínculos existentes
                         comercio.setPropietarioUid(propietarioUid);
                         comercio.setEstado(existente.getEstado());
                         comercio.setDestacado(existente.getDestacado());
                         comercio.setCalificacionPromedio(existente.getCalificacionPromedio());
                         comercio.setCantidadResenas(existente.getCantidadResenas());
                         comercio.setLugarId(existente.getLugarId());
+                        comercio.setSolicitudId(existente.getSolicitudId());
+
+                        if (comercio.getPlanId() == null || comercio.getPlanId().isBlank()) {
+                            comercio.setPlanId(existente.getPlanId());
+                        }
+
+                        // Preservar coordenadas GPS si no se enviaron en la petición
+                        if (comercio.getLatitud() == null || comercio.getLongitud() == null ||
+                                comercio.getLatitud() == 0.0 || comercio.getLongitud() == 0.0) {
+                            comercio.setLatitud(existente.getLatitud());
+                            comercio.setLongitud(existente.getLongitud());
+                            comercio.setCoordenadas(existente.getCoordenadas());
+                        }
+
+                        // Preservar galería si la petición no incluye URLs de fotos
+                        if (comercio.getImagenUrls() == null || comercio.getImagenUrls().isEmpty()) {
+                            comercio.setImagenUrls(existente.getImagenUrls());
+                        }
+
                         return comercioService.actualizarComercio(id, comercio)
                                 .<ResponseEntity<?>>thenApply(ResponseEntity::ok);
                     })
                     .exceptionally(ex -> {
-                        log.error("Error al actualizar comercio del cliente: {}", id, ex);
-                        return ResponseEntity.status(500).body("Error al actualizar comercio");
+                        Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                        log.error("Error al actualizar comercio del cliente: {}", id, cause);
+                        return ResponseEntity.status(500).body(Map.of("error", "Error al actualizar comercio"));
                     });
         }
 
         return comercioService.actualizarComercio(id, comercio)
-                .<ResponseEntity<?>>thenApply(updated -> ResponseEntity.ok(updated))
+                .<ResponseEntity<?>>thenApply(ResponseEntity::ok)
                 .exceptionally(ex -> {
-                    log.error("Error al actualizar comercio: {}", ex.getMessage());
-                    return ResponseEntity.status(500).body("Error al actualizar comercio");
+                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    log.error("Error al actualizar comercio: {}", cause.getMessage());
+                    if (cause instanceof IllegalArgumentException || cause instanceof IllegalStateException) {
+                        return ResponseEntity.badRequest().body(Map.of("error", cause.getMessage()));
+                    }
+                    return ResponseEntity.status(500).body(Map.of("error", "Error al actualizar comercio"));
                 });
     }
 
@@ -107,9 +138,9 @@ public class ComercioController {
     @PreAuthorize("hasRole('ADMIN')")
     public CompletableFuture<ResponseEntity<?>> publicarComercio(@PathVariable String id) {
         log.info("Publicando comercio: {}", id);
-        
+
         return comercioService.publicarComercio(id)
-                .<ResponseEntity<?>>thenApply(updated -> ResponseEntity.ok(updated))
+                .<ResponseEntity<?>>thenApply(ResponseEntity::ok)
                 .exceptionally(ex -> {
                     log.error("Error al publicar comercio: {}", ex.getMessage());
                     return ResponseEntity.status(500).body("Error al publicar comercio");
@@ -122,9 +153,9 @@ public class ComercioController {
             @PathVariable String id,
             @RequestParam boolean destacado) {
         log.info("Destacando comercio: {}, destacado: {}", id, destacado);
-        
+
         return comercioService.destacarComercio(id, destacado)
-                .<ResponseEntity<?>>thenApply(updated -> ResponseEntity.ok(updated))
+                .<ResponseEntity<?>>thenApply(ResponseEntity::ok)
                 .exceptionally(ex -> {
                     log.error("Error al destacar comercio: {}", ex.getMessage());
                     return ResponseEntity.status(500).body("Error al destacar comercio");
@@ -135,7 +166,7 @@ public class ComercioController {
     @PreAuthorize("hasRole('ADMIN')")
     public CompletableFuture<ResponseEntity<?>> eliminarComercio(@PathVariable String id) {
         log.info("Eliminando comercio: {}", id);
-        
+
         return comercioService.eliminarComercio(id)
                 .<ResponseEntity<?>>thenApply(v -> ResponseEntity.ok("Comercio eliminado"))
                 .exceptionally(ex -> {

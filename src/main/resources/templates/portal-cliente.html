@@ -6,6 +6,97 @@
     <title>Mis negocios - TurisMap Socios</title>
     <link rel="stylesheet" th:href="@{/css/admin.css}">
     <link rel="stylesheet" th:href="@{/css/portal-cliente.css}">
+    <style>
+        /* Estilos interactivos para Reseñas y Galería */
+        .review-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 1.25rem;
+            margin-bottom: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+            transition: box-shadow 0.2s ease;
+        }
+        .review-card:hover {
+            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+        }
+        .review-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .review-rating {
+            color: #f59e0b;
+            font-weight: 700;
+        }
+        .review-actions {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+            border-top: 1px solid #f1f5f9;
+            padding-top: 0.75rem;
+        }
+        .btn-action-reply {
+            background: #eff6ff;
+            color: #2563eb;
+            border: 1px solid #bfdbfe;
+            border-radius: 6px;
+            padding: 0.4rem 0.85rem;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-action-reply:hover {
+            background: #dbeafe;
+        }
+        .btn-action-delete {
+            background: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+            border-radius: 6px;
+            padding: 0.4rem 0.85rem;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-action-delete:hover {
+            background: #fee2e2;
+        }
+        .propietario-respuesta-box {
+            background: #f8fafc;
+            border-left: 3px solid #3b82f6;
+            padding: 0.75rem 1rem;
+            border-radius: 0 8px 8px 0;
+            margin-top: 0.5rem;
+            font-size: 0.9rem;
+        }
+        .propietario-respuesta-box strong {
+            color: #1e293b;
+            display: block;
+            margin-bottom: 0.25rem;
+        }
+        .reply-editor {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            margin-top: 0.75rem;
+        }
+        .reply-editor textarea {
+            width: 100%;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            padding: 0.5rem;
+            font-family: inherit;
+        }
+        .reply-editor-buttons {
+            display: flex;
+            gap: 0.5rem;
+        }
+    </style>
 </head>
 <body>
 <div class="dashboard-container client-dashboard">
@@ -105,7 +196,7 @@
             <section id="tab-informacion" class="business-tab-panel" hidden>
                 <article class="form-card">
                     <h3>Información del comercio</h3>
-                    <p class="section-description">Los cambios se guardan en la ficha de este comercio.</p>
+                    <p class="section-description">Los cambios se guardan directamente en Firestore para este comercio.</p>
                     <form id="formInformacionCompleta">
                         <div class="form-row">
                             <div class="form-group flex-1">
@@ -114,7 +205,7 @@
                             </div>
                             <div class="form-group flex-1">
                                 <label for="cli-categoria">Categoría</label>
-                                <input type="text" id="cli-categoria" readonly>
+                                <input type="text" id="cli-categoria">
                             </div>
                         </div>
                         <div class="form-row">
@@ -123,10 +214,31 @@
                                 <input type="text" id="cli-direccion" maxlength="300">
                             </div>
                             <div class="form-group flex-1">
-                                <label for="cli-municipio">Municipio</label>
-                                <input type="text" id="cli-municipio" readonly>
+                                <label for="cli-municipio">Municipio / Pueblo</label>
+                                <input type="text" id="cli-municipio">
                             </div>
                         </div>
+
+                        <!-- Bloque de Geoposicionamiento GPS para el mapa -->
+                        <div class="form-row">
+                            <div class="form-group flex-1">
+                                <label for="cli-latitud">Latitud GPS (Requerida para la App)</label>
+                                <input type="number" id="cli-latitud" step="any" placeholder="Ej: 13.8705" required>
+                            </div>
+                            <div class="form-group flex-1">
+                                <label for="cli-longitud">Longitud GPS (Requerida para la App)</label>
+                                <input type="number" id="cli-longitud" step="any" placeholder="Ej: -89.8465" required>
+                            </div>
+                        </div>
+                        <div style="margin-bottom: 1.25rem;">
+                            <button type="button" class="btn-secondary" id="btn-detectar-gps" style="display: inline-flex; align-items: center; gap: 8px;">
+                                📍 Detectar ubicación GPS actual
+                            </button>
+                            <small style="display: block; margin-top: 5px; color: #64748B; font-size: 12px;">
+                                Usa este botón si estás físicamente en el local comercial o escribe las coordenadas tomadas de Google Maps.
+                            </small>
+                        </div>
+
                         <div class="form-row">
                             <div class="form-group flex-1">
                                 <label for="cli-telefono">Teléfono público</label>
@@ -161,17 +273,17 @@
             <section id="tab-galeria" class="business-tab-panel" hidden>
                 <article class="form-card">
                     <h3>Galería de este comercio</h3>
-                    <p class="section-description">Agrega imágenes del local, productos o servicios para la ficha pública.</p>
+                    <p class="section-description">Agrega imágenes del local o productos. Las fotos se guardan en la ficha pública.</p>
                     <label class="dropzone-box" id="cli-dropzone" for="cli-input-fotos">
                         <span class="dropzone-title">Selecciona o arrastra imágenes aquí</span>
                         <span>JPG, PNG o WebP; máximo 10 MB por imagen</span>
                         <input type="file" id="cli-input-fotos" accept="image/jpeg,image/png,image/webp" multiple>
                     </label>
                     <div class="url-entry">
-                        <label for="inputUrlDirecta">O agrega una imagen por URL</label>
+                        <label for="inputUrlDirecta">O agrega una imagen por URL pública</label>
                         <div class="url-entry-row">
-                            <input type="url" id="inputUrlDirecta" placeholder="https://ejemplo.com/imagen.jpg">
-                            <button class="btn-secondary" type="button" id="btnAgregarUrl">Agregar URL</button>
+                            <input type="url" id="inputUrlDirecta" placeholder="https://ejemplo.com/foto.jpg">
+                            <button class="btn-secondary" type="button" id="btnAgregarUrl">Añadir a la lista</button>
                         </div>
                     </div>
                     <div id="cli-contenedor-miniaturas" class="miniaturas-grid" aria-live="polite"></div>
@@ -187,7 +299,7 @@
                     <div class="section-heading compact-heading">
                         <div>
                             <h3>Reseñas de visitantes</h3>
-                            <p class="section-description">Opiniones asociadas únicamente a este comercio.</p>
+                            <p class="section-description">Opiniones registradas en la app móvil. Puedes responderlas o eliminarlas.</p>
                         </div>
                         <span class="count-pill" id="conteo-resenas">0 reseñas</span>
                     </div>
@@ -197,12 +309,12 @@
             </section>
         </section>
 
-        <section id="solicitudes" class="portal-section requests-section">
+        <section id="solicitudes" class="portal-section requests-section" hidden>
             <div class="section-heading">
                 <div>
                     <p class="eyebrow">SEGUIMIENTO</p>
-                    <h2>Tus solicitudes</h2>
-                    <p>Consulta los datos y el estado de las solicitudes de tus comercios.</p>
+                    <h2>Tus solicitudes de planes</h2>
+                    <p>Consulta los datos y el avance de tus solicitudes comerciales.</p>
                 </div>
                 <span class="count-pill" id="conteo-solicitudes">0 solicitudes</span>
             </div>
@@ -211,6 +323,6 @@
         </section>
     </main>
 </div>
-<script th:src="@{/js/cliente.js}"></script>
+<script th:src="@{/js/portal-cliente.js}"></script>
 </body>
 </html>

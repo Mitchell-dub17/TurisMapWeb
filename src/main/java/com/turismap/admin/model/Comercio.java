@@ -1,13 +1,14 @@
 package com.turismap.admin.model;
 
+import com.google.cloud.Timestamp;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import com.google.cloud.Timestamp;
 import java.util.List;
+import java.util.Map;
 
 @Data
 @Builder
@@ -15,15 +16,9 @@ import java.util.List;
 @AllArgsConstructor
 public class Comercio {
     private String id;
-
-    // Campo para vincular con la solicitud
     private String solicitudId;
-
-    @NotBlank(message = "El propietario UID es obligatorio")
     private String propietarioUid;
-
     private String planId;
-
     private String lugarId;
 
     @NotBlank(message = "El nombre es obligatorio")
@@ -39,8 +34,14 @@ public class Comercio {
     private String sitioWeb;
     private String horario;
 
-    @NotBlank(message = "El estado es obligatorio")
-    private String estado; // pendiente, publicado
+    // Coordenadas GPS directas para la app móvil y Firestore
+    private Double latitud;
+    private Double longitud;
+
+    // Mapa auxiliar para compatibilidad con documentos anidados en Firestore
+    private Map<String, Object> coordenadas;
+
+    private String estado;
 
     private Double precioDesde;
     private Double calificacionPromedio;
@@ -54,7 +55,6 @@ public class Comercio {
     private Timestamp creadoEn;
     private Timestamp actualizadoEn;
 
-    // Métodos explícitos para asegurar compatibilidad inmediata
     public String getSolicitudId() {
         return solicitudId;
     }

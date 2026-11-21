@@ -10,6 +10,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 @Slf4j
@@ -25,9 +26,9 @@ public class ResenaController {
     @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
     public CompletableFuture<ResponseEntity<?>> crearResena(@Valid @RequestBody Resena resena) {
         log.info("Creando reseña para destino: {}", resena.getDestinoId());
-        
+
         return resenaService.crearResena(resena)
-                .<ResponseEntity<?>>thenApply(created -> ResponseEntity.ok(created))
+                .<ResponseEntity<?>>thenApply(ResponseEntity::ok)
                 .exceptionally(ex -> {
                     log.error("Error al crear reseña: {}", ex.getMessage());
                     return ResponseEntity.status(500).body("Error al crear reseña");
@@ -40,20 +41,36 @@ public class ResenaController {
             @PathVariable String id,
             @Valid @RequestBody Resena resena) {
         log.info("Actualizando reseña: {}", id);
-        
+
         return resenaService.actualizarResena(id, resena)
-                .<ResponseEntity<?>>thenApply(updated -> ResponseEntity.ok(updated))
+                .<ResponseEntity<?>>thenApply(ResponseEntity::ok)
                 .exceptionally(ex -> {
                     log.error("Error al actualizar reseña: {}", ex.getMessage());
                     return ResponseEntity.status(500).body("Error al actualizar reseña");
                 });
     }
 
+    @PutMapping("/{id}/respuesta")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    public CompletableFuture<ResponseEntity<?>> responderResena(
+            @PathVariable String id,
+            @RequestBody Map<String, String> body) {
+        String respuesta = body.getOrDefault("respuesta", "").trim();
+        log.info("Respondiendo reseña {}: {}", id, respuesta);
+
+        return resenaService.responderResena(id, respuesta)
+                .<ResponseEntity<?>>thenApply(ResponseEntity::ok)
+                .exceptionally(ex -> {
+                    log.error("Error al responder reseña: {}", ex.getMessage());
+                    return ResponseEntity.badRequest().body("No se pudo guardar la respuesta.");
+                });
+    }
+
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
     public CompletableFuture<ResponseEntity<?>> eliminarResena(@PathVariable String id) {
         log.info("Eliminando reseña: {}", id);
-        
+
         return resenaService.eliminarResena(id)
                 .<ResponseEntity<?>>thenApply(v -> ResponseEntity.ok("Reseña eliminada"))
                 .exceptionally(ex -> {

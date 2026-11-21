@@ -36,7 +36,20 @@ public class PlanComercioService {
     }
 
     public CompletableFuture<List<PlanComercio>> obtenerTodosLosPlanes() {
-        return firestoreRepository.findAll(COLLECTION, PlanComercio.class);
+        return firestoreRepository.findAll(COLLECTION, PlanComercio.class)
+                .thenApply(planes -> {
+                    if (planes != null) {
+                        planes.forEach(plan -> {
+                            if (plan.getId() == null || plan.getId().isBlank() || "null".equalsIgnoreCase(plan.getId())) {
+                                String nom = plan.getNombre() != null ? plan.getNombre().toLowerCase() : "";
+                                if (nom.contains("premium")) plan.setId("socio_premium");
+                                else if (nom.contains("socio") || nom.contains("turismap")) plan.setId("socio_turismap");
+                                else if (nom.contains("basic") || nom.contains("básic")) plan.setId("presencia_basica");
+                            }
+                        });
+                    }
+                    return planes;
+                });
     }
 
     public CompletableFuture<PlanComercio> actualizarPlan(String id, PlanComercio plan) {
