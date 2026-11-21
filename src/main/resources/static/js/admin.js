@@ -94,7 +94,8 @@ async function fetchAutenticado(url, opciones = {}) {
     }
 
     if (!respuesta.ok) {
-        throw new Error(`Error HTTP: ${respuesta.status}`);
+        const detalle = await respuesta.text();
+        throw new Error(detalle || `Error HTTP: ${respuesta.status}`);
     }
 
     return respuesta;
@@ -315,20 +316,6 @@ function inicializarEscuchadoresVistaPrevia() {
 // ==========================================
 let comerciosCache = [];
 
-function asegurarInputCoordenada(id) {
-    let input = document.getElementById(id);
-    if (!input) {
-        const form = document.getElementById('formAgregarNegocio');
-        if (form) {
-            input = document.createElement('input');
-            input.type = 'hidden';
-            input.id = id;
-            form.appendChild(input);
-        }
-    }
-    return input;
-}
-
 async function cargarComercios() {
     try {
         const respuesta = await fetchAutenticado('/api/comercios');
@@ -364,13 +351,7 @@ function renderComercios() {
 window.cancelarEdicionComercio = function() {
     document.getElementById('formAgregarNegocio').reset();
     document.getElementById('comercio-id').value = '';
-
-    // Limpiar inputs de coordenadas
-    const inputLat = document.getElementById('comercio-latitud');
-    const inputLng = document.getElementById('comercio-longitud');
-    if (inputLat) inputLat.value = '';
-    if (inputLng) inputLng.value = '';
-
+    document.getElementById('solicitud-id').value = '';
     archivosParaSubir = [];
     imagenesExistentes = [];
     renderizarMiniaturas();
@@ -398,23 +379,12 @@ window.editarComercio = function(id) {
     document.getElementById('precioDesde').value = com.precioDesde || '';
     document.getElementById('llamativo').value = (com.servicios || []).join(', ');
     document.getElementById('propietarioUid').value = com.propietarioUid || '';
+    document.getElementById('plan').value = com.planId || '';
 
-    // Cargar coordenadas existentes para evitar que se pierdan al editar
-    const inputLat = asegurarInputCoordenada('comercio-latitud');
-    const inputLng = asegurarInputCoordenada('comercio-longitud');
-    if (inputLat) inputLat.value = com.latitud ?? com.coordenadas?.latitud ?? '';
-    if (inputLng) inputLng.value = com.longitud ?? com.coordenadas?.longitud ?? '';
-
-    // Asignación segura del plan
-    const selectPlan = document.getElementById('plan');
-    if (selectPlan) {
-        selectPlan.value = com.planId || '';
-        if (!selectPlan.value && com.planId) {
-            const pId = com.planId.toLowerCase();
-            if (pId.includes('premium')) selectPlan.value = 'socio_premium';
-            else if (pId.includes('socio')) selectPlan.value = 'socio_turismap';
-            else if (pId.includes('basic') || pId.includes('básic')) selectPlan.value = 'presencia_basica';
-        }
+    // Cargar coordenadas si existen
+    if (com.coordenadas) {
+        document.getElementById('latitud').value = com.coordenadas.latitud || '';
+        document.getElementById('longitud').value = com.coordenadas.longitud || '';
     }
 
     imagenesExistentes = Array.isArray(com.imagenUrls) ? [...com.imagenUrls] : [];
@@ -433,6 +403,12 @@ document.getElementById('formAgregarNegocio')?.addEventListener('submit', async 
     e.preventDefault();
     const btn = document.getElementById('btn-submit-comercio');
     const id = document.getElementById('comercio-id').value;
+    const planSeleccionado = document.getElementById('plan').value;
+
+    if (!id && (!planSeleccionado || ['null', 'undefined'].includes(planSeleccionado.toLowerCase()))) {
+        alert('Selecciona un plan válido antes de registrar el comercio.');
+        return;
+    }
 
     btn.disabled = true;
     btn.textContent = archivosParaSubir.length > 0 ? 'Subiendo archivos y guardando...' : 'Guardando cambios...';
@@ -479,61 +455,45 @@ document.getElementById('formAgregarNegocio')?.addEventListener('submit', async 
         comercio.precioDesde = parseFloat(document.getElementById('precioDesde').value) || 0;
         comercio.servicios = document.getElementById('llamativo').value.split(',').map(s => s.trim()).filter(Boolean);
         comercio.propietarioUid = document.getElementById('propietarioUid').value;
-
-        // ASIGNACIÓN Y RESCATE DE COORDENADAS GPS (LATITUD / LONGITUD)
-        const inputLat = document.getElementById('comercio-latitud');
-        const inputLng = document.getElementById('comercio-longitud');
-        const latVal = parseFloat(inputLat?.value);
-        const lngVal = parseFloat(inputLng?.value);
-
-        if (!isNaN(latVal) && !isNaN(lngVal) && latVal !== 0 && lngVal !== 0) {
-            comercio.latitud = latVal;
-            comercio.longitud = lngVal;
-            comercio.coordenadas = { latitud: latVal, longitud: lngVal };
-        } else if (id) {
-            const original = comerciosCache.find(c => c.id === id);
-            const origLat = original?.latitud ?? original?.coordenadas?.latitud;
-            const origLng = original?.longitud ?? original?.coordenadas?.longitud;
-            if (origLat != null && origLng != null) {
-                comercio.latitud = Number(origLat);
-                comercio.longitud = Number(origLng);
-                comercio.coordenadas = { latitud: Number(origLat), longitud: Number(origLng) };
-            }
-        }
-
-        // RESOLUCIÓN INALCANSABLE DE PLANID SIN POSIBILIDAD DE "NULL"
-        const selectPlanElem = document.getElementById('plan');
-        let planVal = selectPlanElem ? selectPlanElem.value : '';
-
-        if (!planVal || planVal === 'null' || planVal === 'undefined') {
-            const textoOpcion = selectPlanElem?.options[selectPlanElem.selectedIndex]?.text?.toLowerCase() || '';
-            if (textoOpcion.includes('premium')) planVal = 'socio_premium';
-            else if (textoOpcion.includes('socio')) planVal = 'socio_turismap';
-            else if (textoOpcion.includes('basic') || textoOpcion.includes('básic')) planVal = 'presencia_basica';
-            else planVal = null;
-        }
-        comercio.planId = planVal;
-
+        comercio.planId = planSeleccionado;
         comercio.imagenUrls = todasLasUrls;
 
-        const url = id ? `/api/comercios/${id}` : '/api/comercios';
+        // Agregar coordenadas si están presentes
+        const latitud = parseFloat(document.getElementById('latitud').value);
+        const longitud = parseFloat(document.getElementById('longitud').value);
+        if (!isNaN(latitud) && !isNaN(longitud)) {
+            comercio.coordenadas = {
+                latitud: latitud,
+                longitud: longitud
+            };
+        }
+
+        const solicitudId = document.getElementById('solicitud-id').value;
+        let url = id ? `/api/comercios/${id}` : '/api/comercios';
         const method = id ? 'PUT' : 'POST';
+
+        // Si es un nuevo comercio y hay un solicitudId, agregarlo como parámetro de query
+        if (!id && solicitudId) {
+            url += `?solicitudId=${encodeURIComponent(solicitudId)}`;
+        }
 
         await fetchAutenticado(url, {
             method: method,
             body: JSON.stringify(comercio)
         });
 
-        alert(id ? 'Comercio actualizado correctamente.' : 'Negocio registrado con imágenes y ubicación exitosamente.');
+        alert(id ? 'Comercio actualizado correctamente.' : 'Negocio registrado con imágenes exitosamente.');
         cancelarEdicionComercio();
         await cargarComercios();
+        await cargarSolicitudes();
+        await actualizarBadgeSolicitudesPendientes();
 
         if (id) {
             await cambiarVista('registrados');
         }
     } catch (error) {
         console.error('Error al procesar el negocio:', error);
-        alert('Error al guardar el comercio en la base de datos.');
+        alert(error.message || 'Error al guardar el comercio en la base de datos.');
     } finally {
         btn.disabled = false;
         btn.textContent = document.getElementById('comercio-id').value ? 'Guardar Cambios' : 'Guardar en Firebase';
@@ -553,10 +513,15 @@ window.eliminarComercio = async function(id) {
 window.publicarComercio = async function(id) {
     if (!confirm('¿Publicar este comercio para la aplicación móvil?')) return;
     try {
-        await fetchAutenticado(`/api/comercios/${id}/publicar`, { method: 'PUT' });
+        const respuesta = await fetchAutenticado(`/api/comercios/${id}/publicar`, { method: 'PUT' });
+        if (!respuesta.ok) {
+            throw new Error(await respuesta.text() || 'Error al publicar comercio.');
+        }
         await cargarComercios();
+        await cargarSolicitudes();
+        await actualizarBadgeSolicitudesPendientes();
     } catch (e) {
-        alert('Error al publicar comercio');
+        alert(e.message || 'Error al publicar comercio');
     }
 };
 
@@ -576,20 +541,6 @@ async function cargarPlanes() {
     }
 }
 
-function resolverIdPlan(plan) {
-    if (plan.id && plan.id !== 'null' && plan.id !== 'undefined') {
-        return plan.id;
-    }
-    if (plan.documentId && plan.documentId !== 'null' && plan.documentId !== 'undefined') {
-        return plan.documentId;
-    }
-    const nom = (plan.nombre || '').toLowerCase();
-    if (nom.includes('premium') || nom.includes('25')) return 'socio_premium';
-    if (nom.includes('socio') || nom.includes('turismap') || nom.includes('15')) return 'socio_turismap';
-    if (nom.includes('basic') || nom.includes('básic') || nom.includes('5')) return 'presencia_basica';
-    return '';
-}
-
 function renderPlanes() {
     const selectPlan = document.getElementById('plan');
     if (!selectPlan) return;
@@ -597,12 +548,11 @@ function renderPlanes() {
     selectPlan.innerHTML = '<option value="">Selecciona plan...</option>';
     planesCache.forEach(plan => {
         const option = document.createElement('option');
-        option.value = resolverIdPlan(plan);
+        option.value = plan.id;
         option.textContent = plan.nombre;
         selectPlan.appendChild(option);
     });
 }
-
 
 // ==========================================
 // 6. MUNICIPIOS Y ATRACTIVOS
@@ -852,7 +802,7 @@ document.getElementById('formLugar')?.addEventListener('submit', async function(
 
 
 // ==========================================
-// 7. GESTIÓN DE USUARIOS
+// 6. GESTIÓN DE USUARIOS
 // ==========================================
 let usuariosCache = [];
 
@@ -926,7 +876,7 @@ window.eliminarUsuarioPlataforma = async function(id) {
 
 
 // ==========================================
-// 8. SOLICITUDES DE REGISTRO DE COMERCIOS
+// 7. SOLICITUDES DE REGISTRO DE COMERCIOS
 // ==========================================
 let solicitudesCache = [];
 let estadoFiltroActivo = 'TODAS';
@@ -951,6 +901,9 @@ function actualizarKpis() {
     const pendientes = solicitudesCache.filter(s => (s.estado || 'PENDIENTE') === 'PENDIENTE').length;
     const aprobadas = solicitudesCache.filter(s => s.estado === 'APROBADO').length;
     const rechazadas = solicitudesCache.filter(s => s.estado === 'RECHAZADO').length;
+    const registrados = solicitudesCache.filter(s =>
+        ['COMERCIO_REGISTRADO', 'COMERCIO_REGISTRADO_Y_PUBLICADO'].includes(s.estado)
+    ).length;
 
     const elTotal = document.getElementById('kpi-total');
     const elPend = document.getElementById('kpi-pendientes');
@@ -1004,9 +957,23 @@ function renderizarTablaSolicitudes(lista) {
         let statusClass = 'status-pending';
         if (estado === 'APROBADO') statusClass = 'status-approved';
         if (estado === 'RECHAZADO') statusClass = 'status-rejected';
+        if (estado === 'COMERCIO_REGISTRADO' || estado === 'COMERCIO_REGISTRADO_Y_PUBLICADO') {
+            statusClass = 'status-registered';
+        }
 
         const inicial = (s.nombreNegocio || 'N').charAt(0).toUpperCase();
         const telefonoLimpio = (s.telefono || '').replace(/\D/g, '');
+        const etiquetaEstado = {
+            PENDIENTE: 'Pendiente',
+            APROBADO: 'Aprobada',
+            RECHAZADO: 'Rechazada',
+            COMERCIO_REGISTRADO: 'Comercio registrado',
+            COMERCIO_REGISTRADO_Y_PUBLICADO: 'Comercio registrado y publicado'
+        }[estado] || estado;
+        const estadoFinalizado = [
+            'COMERCIO_REGISTRADO',
+            'COMERCIO_REGISTRADO_Y_PUBLICADO'
+        ].includes(estado);
 
         tr.innerHTML = `
             <td>
@@ -1035,7 +1002,7 @@ function renderizarTablaSolicitudes(lista) {
             <td>
                 <span class="status-pill ${statusClass}">
                     <span class="status-dot"></span>
-                    ${estado}
+                    ${etiquetaEstado}
                 </span>
             </td>
             <td>
@@ -1043,11 +1010,11 @@ function renderizarTablaSolicitudes(lista) {
                     <button class="btn-action-icon btn-ver-pro" onclick="abrirDetalleSolicitud('${s.id}')" title="Ver detalles completos">
                         👁️
                     </button>
-                    ${estado !== 'APROBADO' ? `
+                    ${!estadoFinalizado && estado !== 'APROBADO' ? `
                     <button class="btn-action-icon btn-validar-pro" onclick="cambiarEstadoSolicitud('${s.id}', 'APROBADO')" title="Aprobar establecimiento">
                         ✓ Validar
                     </button>` : ''}
-                    ${estado !== 'RECHAZADO' ? `
+                    ${!estadoFinalizado && estado !== 'RECHAZADO' ? `
                     <button class="btn-action-icon btn-rechazar-pro" onclick="cambiarEstadoSolicitud('${s.id}', 'RECHAZADO')" title="Descartar solicitud">
                         ✕
                     </button>` : ''}
@@ -1117,11 +1084,13 @@ window.abrirDetalleSolicitud = function(id) {
         sitioWeb.textContent = urlSitioWeb || 'No especificado';
     }
 
-    const latitud = Number(s.latitud ?? s.coordenadas?.latitud);
-    const longitud = Number(s.longitud ?? s.coordenadas?.longitud);
+    const latitud = Number(s.coordenadas?.latitud);
+    const longitud = Number(s.coordenadas?.longitud);
     const coordenadasValidas = Number.isFinite(latitud) && Number.isFinite(longitud)
         && latitud >= -90 && latitud <= 90
-        && longitud >= -180 && longitud <= 180;
+        && longitud >= -180 && longitud <= 180
+        && s.coordenadas?.latitud !== null && s.coordenadas?.latitud !== ''
+        && s.coordenadas?.longitud !== null && s.coordenadas?.longitud !== '';
     const coordenadasTexto = document.getElementById('modal-det-coordenadas');
     const enlaceMapa = document.getElementById('modal-det-mapa');
     if (coordenadasValidas) {
@@ -1144,11 +1113,31 @@ window.abrirDetalleSolicitud = function(id) {
         </a>`;
 
     const contenedorAcciones = document.getElementById('modal-det-acciones');
-    contenedorAcciones.innerHTML = `
-        <button type="button" class="btn-secondary" onclick="cerrarDetalleSolicitud()">Cerrar</button>
-        <button type="button" class="btn-danger" onclick="cambiarEstadoSolicitud('${s.id}', 'RECHAZADO'); cerrarDetalleSolicitud();">Rechazar</button>
-        <button type="button" class="btn-primary" style="background:#00D166; color:#000;" onclick="cambiarEstadoSolicitud('${s.id}', 'APROBADO'); cerrarDetalleSolicitud();">✓ Validar y Aprobar</button>
-    `;
+    const estadoFinalizado = [
+        'COMERCIO_REGISTRADO',
+        'COMERCIO_REGISTRADO_Y_PUBLICADO'
+    ].includes(s.estado);
+    contenedorAcciones.replaceChildren();
+    const botonCerrar = document.createElement('button');
+    botonCerrar.type = 'button';
+    botonCerrar.className = 'btn-secondary';
+    botonCerrar.textContent = 'Cerrar';
+    botonCerrar.addEventListener('click', cerrarDetalleSolicitud);
+    contenedorAcciones.appendChild(botonCerrar);
+    if (!estadoFinalizado) {
+        const botonRechazar = document.createElement('button');
+        botonRechazar.type = 'button';
+        botonRechazar.className = 'btn-danger';
+        botonRechazar.textContent = 'Rechazar';
+        botonRechazar.addEventListener('click', () => cambiarEstadoSolicitud(s.id, 'RECHAZADO'));
+        const botonAprobar = document.createElement('button');
+        botonAprobar.type = 'button';
+        botonAprobar.className = 'btn-primary';
+        botonAprobar.style.cssText = 'background:#00D166; color:#000;';
+        botonAprobar.textContent = '✓ Validar y Aprobar';
+        botonAprobar.addEventListener('click', () => cambiarEstadoSolicitud(s.id, 'APROBADO'));
+        contenedorAcciones.append(botonRechazar, botonAprobar);
+    }
 
     document.getElementById('modal-detalle-solicitud').classList.add('active');
 };
@@ -1161,21 +1150,25 @@ window.cambiarEstadoSolicitud = async function(id, nuevoEstado) {
     if (!confirm(`¿Estás seguro de marcar esta solicitud como ${nuevoEstado}?`)) return;
 
     try {
-        await fetchAutenticado(`/api/solicitudes/admin/${id}/estado?estado=${nuevoEstado}`, {
+        const respuesta = await fetchAutenticado(`/api/solicitudes/admin/${id}/estado?estado=${nuevoEstado}`, {
             method: 'PATCH'
         });
+        if (!respuesta.ok) {
+            throw new Error(await respuesta.text() || 'No se pudo actualizar el estado.');
+        }
         await cargarSolicitudes();
+        await actualizarBadgeSolicitudesPendientes();
+        cerrarDetalleSolicitud();
     } catch (e) {
-        alert('No se pudo actualizar el estado de la solicitud.');
+        alert(e.message || 'No se pudo actualizar el estado de la solicitud.');
     }
 };
 
 window.cargarSolicitudes = cargarSolicitudes;
 window.aplicarFiltrosYRenderizar = aplicarFiltrosYRenderizar;
 
-
 // ==========================================
-// 9. CONTROL DE MENÚ DESPLEGABLE
+// 8. CONTROL DE MENÚ DESPLEGABLE
 // ==========================================
 window.toggleNavGroup = function(groupId) {
     const group = document.getElementById('nav-group-' + groupId);
@@ -1184,18 +1177,19 @@ window.toggleNavGroup = function(groupId) {
     }
 };
 
+// Abrir el grupo de negocios por defecto al cargar
 document.addEventListener('DOMContentLoaded', () => {
     const negociosGroup = document.getElementById('nav-group-negocios');
     if (negociosGroup) {
         negociosGroup.classList.add('open');
     }
 
+    // Cargar contador de solicitudes aprobadas pendientes
     actualizarBadgeSolicitudesPendientes();
 });
 
-
 // ==========================================
-// 10. CARGAR SOLICITUDES APROBADAS EN FORMULARIO
+// 9. CARGAR SOLICITUDES APROBADAS EN FORMULARIO
 // ==========================================
 let solicitudesAprobadasCache = [];
 
@@ -1280,14 +1274,24 @@ window.cargarSolicitudEnFormulario = async function(solicitudId) {
     const solicitud = solicitudesAprobadasCache.find(s => s.id === solicitudId);
     if (!solicitud) return;
 
+    // Asegurar que los planes estén cargados
     if (planesCache.length === 0) {
         await cargarPlanes();
     }
 
+    // Asegurar que los municipios estén cargados
     if (lugaresCache.length === 0) {
         await cargarMunicipios();
     }
 
+    // Rellenar formulario con datos de la solicitud
+    console.log('Datos de la solicitud:', solicitud);
+    console.log('Categoría:', solicitud.categoria);
+    console.log('Plan ID:', solicitud.planId);
+    console.log('Planes disponibles:', planesCache);
+    console.log('IDs de planes:', planesCache.map(p => p.id));
+
+    // Mapeo de categorías (de solicitud a select del formulario)
     const mapeoCategorias = {
         'restaurante_comida': 'Restaurante / Comida Típica',
         'cafeteria_bar': 'Cafetería / Bar',
@@ -1299,10 +1303,51 @@ window.cargarSolicitudEnFormulario = async function(solicitudId) {
     };
 
     const categoriaMapeada = mapeoCategorias[solicitud.categoria] || solicitud.categoria;
+
+    console.log('Categoría original:', solicitud.categoria);
+    console.log('Categoría mapeada:', categoriaMapeada);
+
+    // Asignar categoría
     const selectTipo = document.getElementById('tipo');
-    if (selectTipo) {
+    console.log('Select tipo existe:', !!selectTipo);
+    console.log('Opciones en select tipo:', selectTipo.options.length);
+
+    // Ver valores exactos de cada opción
+    for (let i = 0; i < selectTipo.options.length; i++) {
+        console.log(`Opción ${i}: value="${selectTipo.options[i].value}", text="${selectTipo.options[i].text}"`);
+    }
+
+    // Asignar directamente
+    selectTipo.value = categoriaMapeada;
+    console.log('Valor asignado a select tipo:', selectTipo.value);
+    console.log('selectedIndex:', selectTipo.selectedIndex);
+
+    // Forzar actualización visual
+    setTimeout(() => {
         selectTipo.value = categoriaMapeada;
-        setTimeout(() => { selectTipo.value = categoriaMapeada; }, 10);
+        console.log('Valor después de setTimeout:', selectTipo.value);
+    }, 10);
+
+    // Mapeo de planes (de solicitud a select del formulario)
+    const mapeoPlanes = {
+        'presencia_basica': 'Presencia Básica',
+        'socio_turismap': 'Socio TurisMap',
+        'socio_premium': 'Socio Premium'
+    };
+
+    let planIdAsignar = solicitud.planId || '';
+    let planSeleccionado = planesCache.find(plan =>
+        plan.id === planIdAsignar &&
+        !['null', 'undefined'].includes(String(plan.id).toLowerCase())
+    );
+    if (!planSeleccionado && solicitud.planNombre) {
+        const nombrePlan = mapeoPlanes[planIdAsignar] || solicitud.planNombre;
+        planSeleccionado = planesCache.find(plan => plan.nombre === nombrePlan);
+        planIdAsignar = planSeleccionado?.id || '';
+    }
+    if (!planSeleccionado || !planIdAsignar) {
+        alert('No se pudo identificar el plan de esta solicitud. Actualiza los planes o corrige la solicitud antes de continuar.');
+        return;
     }
 
     document.getElementById('nombre').value = solicitud.nombreNegocio || '';
@@ -1312,56 +1357,42 @@ window.cargarSolicitudEnFormulario = async function(solicitudId) {
     document.getElementById('sitioWeb').value = solicitud.sitioWeb || '';
     document.getElementById('horario').value = solicitud.horario || '';
     document.getElementById('propietarioUid').value = solicitud.propietarioUid || '';
+    document.getElementById('solicitud-id').value = solicitud.id || '';
 
-    // RESCATE DE COORDENADAS GPS DE LA SOLICITUD APROBADA
-    const latSolicitud = Number(solicitud.latitud ?? solicitud.coordenadas?.latitud);
-    const lngSolicitud = Number(solicitud.longitud ?? solicitud.coordenadas?.longitud);
-
-    const inputLat = asegurarInputCoordenada('comercio-latitud');
-    const inputLng = asegurarInputCoordenada('comercio-longitud');
-
-    if (inputLat) inputLat.value = (!isNaN(latSolicitud) && latSolicitud !== 0) ? latSolicitud : '';
-    if (inputLng) inputLng.value = (!isNaN(lngSolicitud) && lngSolicitud !== 0) ? lngSolicitud : '';
-
-    // Asignación segura del plan
-    const selectPlan = document.getElementById('plan');
-    const idLimpio = (solicitud.planId || '').toLowerCase().trim();
-    const nombreLimpio = (solicitud.planNombre || '').toLowerCase().trim();
-
-    let seleccionado = false;
-    if (selectPlan) {
-        for (let i = 0; i < selectPlan.options.length; i++) {
-            const optVal = (selectPlan.options[i].value || '').toLowerCase();
-            const optText = (selectPlan.options[i].text || '').toLowerCase();
-
-            if (
-                (idLimpio && (optVal === idLimpio || idLimpio.includes(optVal) || optVal.includes(idLimpio))) ||
-                (nombreLimpio && (optText === nombreLimpio || optText.includes(nombreLimpio)))
-            ) {
-                selectPlan.selectedIndex = i;
-                seleccionado = true;
-                break;
-            }
-        }
-
-        if (!seleccionado) {
-            if (idLimpio.includes('premium') || nombreLimpio.includes('premium')) selectPlan.value = 'socio_premium';
-            else if (idLimpio.includes('socio') || nombreLimpio.includes('socio')) selectPlan.value = 'socio_turismap';
-            else if (idLimpio.includes('basic') || nombreLimpio.includes('basic') || idLimpio.includes('básic') || nombreLimpio.includes('básic')) selectPlan.value = 'presencia_basica';
-        }
+    // Cargar coordenadas desde la solicitud
+    if (solicitud.coordenadas) {
+        document.getElementById('latitud').value = solicitud.coordenadas.latitud || '';
+        document.getElementById('longitud').value = solicitud.coordenadas.longitud || '';
     }
 
-    // Vinculación automática del lugarId
-    if (solicitud.lugarId && lugaresCache.length > 0) {
-        document.getElementById('municipio').value = solicitud.lugarId;
-    } else if (solicitud.municipio && lugaresCache.length > 0) {
-        const lugar = lugaresCache.find(l => l.nombre.toLowerCase().trim() === solicitud.municipio.toLowerCase().trim());
+    // Asignar plan
+    const selectPlan = document.getElementById('plan');
+    console.log('Select plan existe:', !!selectPlan);
+    console.log('Opciones en select plan:', selectPlan.options.length);
+    console.log('Plan ID a asignar:', planIdAsignar);
+
+    selectPlan.value = planIdAsignar;
+
+    // Buscar lugarId correspondiente al nombre del municipio
+    if (solicitud.municipio && lugaresCache.length > 0) {
+        const lugar = lugaresCache.find(l => l.nombre === solicitud.municipio);
         if (lugar) {
             document.getElementById('municipio').value = lugar.id;
+        } else {
+            console.warn('No se encontró lugarId para municipio:', solicitud.municipio);
         }
     }
 
+    // Campos no disponibles en solicitud (dejar vacíos para que el usuario los complete)
+    // - llamativo (cosas llamativas)
+    // - precioDesde
+
+    // Actualizar vista previa
     actualizarVistaPreviaEnVivo();
+
+    // Cerrar modal
     cerrarModalSolicitudesAprobadas();
-    alert('Datos de la solicitud (incluyendo coordenadas GPS) cargados correctamente en el formulario.');
+
+    // Mostrar confirmación
+    alert('Datos de la solicitud cargados correctamente. Revisa y completa la información antes de guardar.');
 };

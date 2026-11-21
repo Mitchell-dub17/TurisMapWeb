@@ -7,6 +7,7 @@ import com.google.cloud.firestore.Firestore;
 import com.google.cloud.firestore.QueryDocumentSnapshot;
 import com.google.firebase.cloud.FirestoreClient;
 import com.turismap.admin.model.Comercio;
+import com.turismap.admin.model.Coordenadas;
 import com.turismap.admin.repository.FirestoreRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -93,7 +94,7 @@ public class ComercioService {
                         if (latSol != null && lngSol != null) {
                             comercio.setLatitud(latSol);
                             comercio.setLongitud(lngSol);
-                            comercio.setCoordenadas(Map.of("latitud", latSol, "longitud", lngSol));
+                            comercio.setCoordenadas(new Coordenadas(latSol, lngSol));
                         }
                     }
 
@@ -223,10 +224,10 @@ public class ComercioService {
         // Sincronización bidireccional entre coordenadas planas y el mapa anidado
         if (comercio.getLatitud() != null && comercio.getLongitud() != null
                 && comercio.getLatitud() != 0.0 && comercio.getLongitud() != 0.0) {
-            comercio.setCoordenadas(Map.of("latitud", comercio.getLatitud(), "longitud", comercio.getLongitud()));
+            comercio.setCoordenadas(new Coordenadas(comercio.getLatitud(), comercio.getLongitud()));
         } else if (comercio.getCoordenadas() != null) {
-            Double lat = valorDouble(comercio.getCoordenadas().get("latitud"));
-            Double lng = valorDouble(comercio.getCoordenadas().get("longitud"));
+            Double lat = valorDouble(comercio.getCoordenadas().getLatitud());
+            Double lng = valorDouble(comercio.getCoordenadas().getLongitud());
             if (lat != null && lng != null) {
                 comercio.setLatitud(lat);
                 comercio.setLongitud(lng);
@@ -391,6 +392,7 @@ public class ComercioService {
                         if (documentoComercio.exists()) {
                             Comercio comercio = mapearComercio(documentoComercio);
                             if (comercio != null) {
+                                // La solicitud se consultó por el UID autenticado y es la relación propietaria.
                                 comercio.setPropietarioUid(propietarioUid);
                                 comerciosPorId.put(comercioId, comercio);
                                 coincidenciasLegadas++;
@@ -447,20 +449,6 @@ public class ComercioService {
         comercio.setTelefono(valorString(datos.get("telefono")));
         comercio.setSitioWeb(valorString(datos.get("sitioWeb")));
         comercio.setHorario(valorString(datos.get("horario")));
-
-        // Mapeo exhaustivo de coordenadas (raíz o mapa anidado)
-        Double lat = valorDouble(datos.get("latitud"));
-        Double lng = valorDouble(datos.get("longitud"));
-        if ((lat == null || lng == null) && datos.get("coordenadas") instanceof Map<?, ?> coords) {
-            lat = valorDouble(coords.get("latitud"));
-            lng = valorDouble(coords.get("longitud"));
-        }
-        comercio.setLatitud(lat);
-        comercio.setLongitud(lng);
-        if (lat != null && lng != null) {
-            comercio.setCoordenadas(Map.of("latitud", lat, "longitud", lng));
-        }
-
         comercio.setEstado(valorString(datos.get("estado")));
         comercio.setPrecioDesde(valorDouble(datos.get("precioDesde")));
         comercio.setCalificacionPromedio(valorDouble(datos.get("calificacionPromedio")));
@@ -470,6 +458,21 @@ public class ComercioService {
         comercio.setActualizadoEn(datos.get("actualizadoEn") instanceof Timestamp timestamp ? timestamp : null);
         comercio.setServicios(listaStrings(datos.get("servicios")));
         comercio.setImagenUrls(listaStrings(datos.get("imagenUrls")));
+
+        // Mapear coordenadas
+        Object coordenadasObj = datos.get("coordenadas");
+        if (coordenadasObj instanceof Map<?, ?> mapaCoordenadas) {
+            Object lat = mapaCoordenadas.get("latitud");
+            Object lng = mapaCoordenadas.get("longitud");
+            if (lat != null || lng != null) {
+                Coordenadas coordenadas = Coordenadas.builder()
+                        .latitud(lat instanceof Number ? ((Number) lat).doubleValue() : null)
+                        .longitud(lng instanceof Number ? ((Number) lng).doubleValue() : null)
+                        .build();
+                comercio.setCoordenadas(coordenadas);
+            }
+        }
+
         return comercio;
     }
 
@@ -539,9 +542,8 @@ public class ComercioService {
         return elementos.stream()
                 .filter(String.class::isInstance)
                 .map(String.class::cast)
-                .collect(Collectors.toList());
+                .collect(java.util.stream.Collectors.toList());
     }
-
     public CompletableFuture<List<Comercio>> obtenerComerciosPorLugar(String lugarId) {
         return firestoreRepository.findByField(COLLECTION, "lugarId", lugarId, Comercio.class);
     }

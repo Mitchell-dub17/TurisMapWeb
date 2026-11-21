@@ -12,22 +12,40 @@ const portalCliente = {
 };
 const imagenComercioVacia = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 360'%3E%3Crect width='640' height='360' fill='%23e2e8f0'/%3E%3Cpath d='M240 210h160v90H240zM220 210l30-70h140l30 70' fill='none' stroke='%2394a3b8' stroke-width='12'/%3E%3C/svg%3E";
 
+function nombrePlan(solicitud) {
+    if (solicitud.planNombre) return solicitud.planNombre;
+    const nombres = {
+        presencia_basica: 'Presencia Básica',
+        socio_turismap: 'Socio TurisMap',
+        socio_premium: 'Socio Premium'
+    };
+    return nombres[solicitud.planId] || solicitud.planId || 'No especificado';
+}
+
+function nombrePlanComercio(comercio) {
+    const nombres = {
+        presencia_basica: 'Presencia Básica',
+        socio_turismap: 'Socio TurisMap',
+        socio_premium: 'Socio Premium'
+    };
+    return nombres[comercio.planId] || comercio.planId || 'No especificado';
+}
+
+function clasePlanComercio(planId) {
+    const clases = {
+        presencia_basica: 'plan-basico',
+        socio_turismap: 'plan-turismap',
+        socio_premium: 'plan-premium'
+    };
+    return clases[planId] || 'plan-default';
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
     const token = localStorage.getItem('token');
     const rol = (localStorage.getItem('userTipo') || '').toLowerCase();
     if (!token || rol !== 'cliente') {
         cerrarSesionCliente();
         return;
-    }
-
-    function nombrePlan(solicitud) {
-        if (solicitud.planNombre) return solicitud.planNombre;
-        const nombres = {
-            presencia_basica: 'Presencia Básica',
-            socio_turismap: 'Socio TurisMap',
-            socio_premium: 'Socio Premium'
-        };
-        return nombres[solicitud.planId] || solicitud.planId || 'No especificado';
     }
 
     document.getElementById('nombre-cliente').textContent =
@@ -93,9 +111,16 @@ async function cargarDatosPortal() {
         portalCliente.comercios = resultadoComercios.value;
         renderizarComercios();
     } else {
-        mostrarMensaje('No se pudieron cargar tus comercios. Intenta actualizar la página.', true);
+        const detalle = resultadoComercios.status === 'rejected'
+            ? resultadoComercios.reason?.message
+            : 'El servidor devolvió una respuesta de comercios no válida.';
+        console.error('Error al cargar los comercios del portal:', resultadoComercios.status === 'rejected'
+            ? resultadoComercios.reason
+            : resultadoComercios.value);
+        mostrarMensaje(`No se pudieron cargar tus comercios. ${detalle || 'Intenta actualizar la página.'}`, true);
         document.getElementById('estado-comercios').hidden = false;
-        document.getElementById('estado-comercios').textContent = 'No fue posible consultar tus comercios.';
+        document.getElementById('estado-comercios').textContent =
+            `No fue posible consultar tus comercios. ${detalle || 'Intenta actualizar la página.'}`;
     }
 
     if (resultadoSolicitudes.status === 'fulfilled' && Array.isArray(resultadoSolicitudes.value)) {
@@ -159,11 +184,15 @@ function renderizarComercios() {
         estadoComercio.textContent = etiquetaEstadoComercio(comercio.estado);
         fila.append(datos, estadoComercio);
 
+        const planBadge = document.createElement('span');
+        planBadge.className = `plan-badge ${clasePlanComercio(comercio.planId)}`;
+        planBadge.textContent = nombrePlanComercio(comercio);
+
         const meta = document.createElement('div');
         meta.className = 'business-card-meta';
         const resenas = Number(comercio.cantidadResenas) || 0;
         meta.textContent = `${formatearCalificacion(comercio.calificacionPromedio)} ★  ·  ${resenas} ${resenas === 1 ? 'reseña' : 'reseñas'}`;
-        cuerpo.append(fila, meta);
+        cuerpo.append(fila, planBadge, meta);
         boton.append(imagen, cuerpo);
         boton.addEventListener('click', () => {
             const mismoComercio = portalCliente.comercioActual?.id === comercio.id;
@@ -646,6 +675,8 @@ function etiquetaEstadoSolicitud(estado) {
     const normalizado = String(estado || 'PENDIENTE').toUpperCase();
     if (normalizado === 'APROBADO') return 'Aprobada';
     if (normalizado === 'RECHAZADO') return 'Rechazada';
+    if (normalizado === 'COMERCIO_REGISTRADO') return 'Comercio registrado';
+    if (normalizado === 'COMERCIO_REGISTRADO_Y_PUBLICADO') return 'Comercio registrado y publicado';
     return 'En revisión';
 }
 
@@ -653,6 +684,9 @@ function claseEstadoSolicitud(estado) {
     const normalizado = String(estado || 'PENDIENTE').toUpperCase();
     if (normalizado === 'APROBADO') return 'status-approved';
     if (normalizado === 'RECHAZADO') return 'status-rejected';
+    if (normalizado === 'COMERCIO_REGISTRADO' || normalizado === 'COMERCIO_REGISTRADO_Y_PUBLICADO') {
+        return 'status-registered';
+    }
     return 'status-pending';
 }
 

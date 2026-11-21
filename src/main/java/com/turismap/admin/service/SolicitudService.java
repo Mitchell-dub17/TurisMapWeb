@@ -355,15 +355,41 @@ public class SolicitudService {
     }
 
     public CompletableFuture<Boolean> actualizarEstado(String id, String nuevoEstado) {
+        String estadoNormalizado = nuevoEstado == null ? "" : nuevoEstado.trim().toUpperCase();
+        if (!"APROBADO".equals(estadoNormalizado) && !"RECHAZADO".equals(estadoNormalizado)) {
+            return CompletableFuture.failedFuture(
+                    new IllegalArgumentException("El estado solicitado no es válido."));
+        }
+
         return CompletableFuture.supplyAsync(() -> {
             try {
-                getFirestore().collection(COLECCION).document(id)
-                        .update("estado", nuevoEstado.toUpperCase()).get();
-                log.info("Solicitud {} actualizada a estado {}", id, nuevoEstado);
-                return true;
+                var firestore = getFirestore();
+                var solicitudRef = firestore.collection(COLECCION).document(id);
+                return firestore.runTransaction(transaction -> {
+                    DocumentSnapshot solicitud = transaction.get(solicitudRef).get();
+                    if (!solicitud.exists()) {
+                        return false;
+                    }
+                    String estadoActual = solicitud.getString("estado");
+                    String comercioId = solicitud.getString("comercioId");
+                    if ("COMERCIO_REGISTRADO".equalsIgnoreCase(estadoActual)
+                            || "COMERCIO_REGISTRADO_Y_PUBLICADO".equalsIgnoreCase(estadoActual)
+                            || (comercioId != null && !comercioId.isBlank())) {
+                        throw new IllegalStateException(
+                                "La solicitud ya tiene un comercio registrado y no se puede cambiar su estado manualmente.");
+                    }
+                    transaction.update(solicitudRef, "estado", estadoNormalizado);
+                    return true;
+                }).get();
             } catch (Exception e) {
+                Throwable cause = e instanceof java.util.concurrent.ExecutionException && e.getCause() != null
+                        ? e.getCause()
+                        : e;
+                if (cause instanceof RuntimeException runtimeException) {
+                    throw runtimeException;
+                }
                 log.error("Error al actualizar estado de la solicitud {}", id, e);
-                return false;
+                throw new CompletionException(cause);
             }
         });
     }

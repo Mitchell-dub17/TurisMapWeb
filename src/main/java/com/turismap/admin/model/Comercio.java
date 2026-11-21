@@ -38,8 +38,6 @@ public class Comercio {
     private Double latitud;
     private Double longitud;
 
-    // Mapa auxiliar para compatibilidad con documentos anidados en Firestore
-    private Map<String, Object> coordenadas;
 
     private String estado;
 
@@ -51,6 +49,8 @@ public class Comercio {
     private List<String> imagenUrls;
 
     private Boolean destacado;
+
+    private Coordenadas coordenadas;
 
     private Timestamp creadoEn;
     private Timestamp actualizadoEn;
