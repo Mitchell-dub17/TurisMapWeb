@@ -138,9 +138,10 @@ public class SolicitudService {
                         .document(solicitud.getPlanId()).get().get();
                 DocumentSnapshot categoria = firestore.collection("categorias_comercio")
                         .document(solicitud.getCategoria()).get().get();
-                boolean municipioExiste = !firestore.collection("lugares")
+
+                var docsLugar = firestore.collection("lugares")
                         .whereEqualTo("nombre", solicitud.getMunicipio().trim())
-                        .get().get().isEmpty();
+                        .get().get().getDocuments();
 
                 if (!plan.exists() || !Boolean.TRUE.equals(plan.getBoolean("activo"))) {
                     throw new IllegalArgumentException("El plan seleccionado no existe o no está activo.");
@@ -148,9 +149,11 @@ public class SolicitudService {
                 if (!categoria.exists() || !Boolean.TRUE.equals(categoria.getBoolean("activo"))) {
                     throw new IllegalArgumentException("La categoría seleccionada no existe o no está activa.");
                 }
-                if (!municipioExiste) {
+                if (docsLugar.isEmpty()) {
                     throw new IllegalArgumentException("Selecciona un municipio válido.");
                 }
+
+                String lugarId = docsLugar.get(0).getId();
 
                 String id = UUID.randomUUID().toString();
                 solicitud.setId(id);
@@ -165,9 +168,11 @@ public class SolicitudService {
                         "latitud", coordenadas.getLatitud(),
                         "longitud", coordenadas.getLongitud()
                 );
+
                 Map<String, Object> datos = new LinkedHashMap<>();
                 datos.put("id", id);
                 datos.put("propietarioUid", propietarioUid);
+                datos.put("lugarId", lugarId);
                 datos.put("nombreCompleto", solicitud.getNombreCompleto().trim());
                 datos.put("email", email);
                 datos.put("municipio", solicitud.getMunicipio().trim());
@@ -179,12 +184,17 @@ public class SolicitudService {
                 datos.put("sitioWeb", solicitud.getSitioWeb() == null ? "" : solicitud.getSitioWeb().trim());
                 datos.put("horario", solicitud.getHorario() == null ? "" : solicitud.getHorario().trim());
                 datos.put("planId", solicitud.getPlanId().trim());
+
+                // Coordenadas guardadas en raíz y en mapa anidado para compatibilidad total
+                datos.put("latitud", coordenadas.getLatitud());
+                datos.put("longitud", coordenadas.getLongitud());
                 datos.put("coordenadas", coordenadasData);
+
                 datos.put("estado", "PENDIENTE");
                 datos.put("fechaRegistro", solicitud.getFechaRegistro());
 
                 firestore.collection(COLECCION).document(id).set(datos).get();
-                log.info("Solicitud de comercio guardada con ID: {}, planId: {}", id, solicitud.getPlanId());
+                log.info("Solicitud de comercio guardada con ID: {}, lugarId: {}, planId: {}", id, lugarId, solicitud.getPlanId());
                 return id;
             } catch (IllegalArgumentException e) {
                 throw e;
@@ -248,6 +258,16 @@ public class SolicitudService {
                     if (s.getPlanId() == null || s.getPlanId().isBlank()) {
                         s.setPlanId(obtenerPlanId(doc.getData()));
                     }
+
+                    // Fallback para recuperar coordenadas planas si el objeto no se deserializó
+                    if (s.getCoordenadas() == null) {
+                        Double lat = doc.getDouble("latitud");
+                        Double lng = doc.getDouble("longitud");
+                        if (lat != null && lng != null) {
+                            s.setCoordenadas(new Coordenadas(lat, lng));
+                        }
+                    }
+
                     lista.add(s);
                 }
             } catch (Exception e) {
@@ -298,6 +318,16 @@ public class SolicitudService {
                     if (solicitud.getPlanId() == null || solicitud.getPlanId().isBlank()) {
                         solicitud.setPlanId(obtenerPlanId(documento.getData()));
                     }
+
+                    // Fallback para recuperar coordenadas planas
+                    if (solicitud.getCoordenadas() == null) {
+                        Double lat = documento.getDouble("latitud");
+                        Double lng = documento.getDouble("longitud");
+                        if (lat != null && lng != null) {
+                            solicitud.setCoordenadas(new Coordenadas(lat, lng));
+                        }
+                    }
+
                     solicitudes.add(solicitud);
                 }
                 return solicitudes;

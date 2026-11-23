@@ -1359,7 +1359,7 @@ window.cargarSolicitudEnFormulario = async function(solicitudId) {
     document.getElementById('propietarioUid').value = solicitud.propietarioUid || '';
     document.getElementById('solicitud-id').value = solicitud.id || '';
 
-    // Cargar coordenadas desde la solicitud
+    // Cargar coordenadas desde la solicitud♠
     if (solicitud.coordenadas) {
         document.getElementById('latitud').value = solicitud.coordenadas.latitud || '';
         document.getElementById('longitud').value = solicitud.coordenadas.longitud || '';

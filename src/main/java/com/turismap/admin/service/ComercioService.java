@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -30,14 +31,22 @@ public class ComercioService {
     private static final String COLLECTION = "comercios";
     private static final String SOLICITUDES_COLLECTION = "solicitudes_comercio";
 
+    private String normalizarPlanId(String planId) {
+        if (planId == null) return null;
+        String limpio = planId.trim();
+        if (limpio.isEmpty() || "null".equalsIgnoreCase(limpio) || "undefined".equalsIgnoreCase(limpio)) {
+            return null;
+        }
+        return limpio;
+    }
+
     public CompletableFuture<Comercio> crearComercio(Comercio comercio) {
-        String planId = comercio.getPlanId();
-        if (planId == null || planId.isBlank()
-                || "null".equalsIgnoreCase(planId)
-                || "undefined".equalsIgnoreCase(planId)) {
+        String planId = normalizarPlanId(comercio.getPlanId());
+        if (planId == null || planId.isBlank()) {
             return CompletableFuture.failedFuture(
                     new IllegalArgumentException("Selecciona un plan válido para el comercio."));
         }
+        comercio.setPlanId(planId);
         prepararComercio(comercio);
         return firestoreRepository.create(COLLECTION, comercio.getId(), comercio);
     }
@@ -68,6 +77,32 @@ public class ComercioService {
                             || "undefined".equalsIgnoreCase(planId)) {
                         throw new IllegalStateException(
                                 "La solicitud no tiene un propietario o un plan válido; corrige la solicitud antes de registrarla.");
+                    }
+
+                    // Rescatar coordenadas y lugarId de la solicitud si no vienen en comercio
+                    if (comercio.getLatitud() == null || comercio.getLongitud() == null
+                            || comercio.getLatitud() == 0.0 || comercio.getLongitud() == 0.0) {
+                        Double latSol = solicitud.getDouble("latitud");
+                        Double lngSol = solicitud.getDouble("longitud");
+                        if (latSol == null || lngSol == null) {
+                            Object coordsObj = solicitud.get("coordenadas");
+                            if (coordsObj instanceof Map<?, ?> coordsMap) {
+                                latSol = valorDouble(coordsMap.get("latitud"));
+                                lngSol = valorDouble(coordsMap.get("longitud"));
+                            }
+                        }
+                        if (latSol != null && lngSol != null) {
+                            comercio.setLatitud(latSol);
+                            comercio.setLongitud(lngSol);
+                            comercio.setCoordenadas(new Coordenadas(latSol, lngSol));
+                        }
+                    }
+
+                    if (comercio.getLugarId() == null || comercio.getLugarId().isBlank()) {
+                        String lugarIdSol = solicitud.getString("lugarId");
+                        if (lugarIdSol != null && !lugarIdSol.isBlank()) {
+                            comercio.setLugarId(lugarIdSol);
+                        }
                     }
 
                     if (comercioIdExistente != null && !comercioIdExistente.isBlank()) {
@@ -184,6 +219,20 @@ public class ComercioService {
         if (comercio.getActualizadoEn() == null) {
             comercio.setActualizadoEn(Timestamp.now());
         }
+        comercio.setPlanId(normalizarPlanId(comercio.getPlanId()));
+
+        // Sincronización bidireccional entre coordenadas planas y el mapa anidado
+        if (comercio.getLatitud() != null && comercio.getLongitud() != null
+                && comercio.getLatitud() != 0.0 && comercio.getLongitud() != 0.0) {
+            comercio.setCoordenadas(new Coordenadas(comercio.getLatitud(), comercio.getLongitud()));
+        } else if (comercio.getCoordenadas() != null) {
+            Double lat = valorDouble(comercio.getCoordenadas().getLatitud());
+            Double lng = valorDouble(comercio.getCoordenadas().getLongitud());
+            if (lat != null && lng != null) {
+                comercio.setLatitud(lat);
+                comercio.setLongitud(lng);
+            }
+        }
     }
 
     public CompletableFuture<Comercio> actualizarComercio(String id, Comercio comercio) {
@@ -197,9 +246,33 @@ public class ComercioService {
                         if (comercio.getDestacado() == null) {
                             comercio.setDestacado(existente.getDestacado());
                         }
+                        if (comercio.getSolicitudId() == null) {
+                            comercio.setSolicitudId(existente.getSolicitudId());
+                        }
+                        if (comercio.getLugarId() == null || comercio.getLugarId().isBlank()) {
+                            comercio.setLugarId(existente.getLugarId());
+                        }
+
+                        // Preservar coordenadas GPS si la petición no incluye valores nuevos
+                        if (comercio.getLatitud() == null || comercio.getLongitud() == null
+                                || comercio.getLatitud() == 0.0 || comercio.getLongitud() == 0.0) {
+                            comercio.setLatitud(existente.getLatitud());
+                            comercio.setLongitud(existente.getLongitud());
+                            comercio.setCoordenadas(existente.getCoordenadas());
+                        }
+
+                        String planNormalizado = normalizarPlanId(comercio.getPlanId());
+                        if (planNormalizado == null) {
+                            comercio.setPlanId(existente.getPlanId());
+                        } else {
+                            comercio.setPlanId(planNormalizado);
+                        }
+                    } else {
+                        comercio.setPlanId(normalizarPlanId(comercio.getPlanId()));
                     }
                     comercio.setId(id);
                     comercio.setActualizadoEn(Timestamp.now());
+                    prepararComercio(comercio);
                     return firestoreRepository.update(COLLECTION, id, comercio);
                 });
     }
@@ -232,7 +305,7 @@ public class ComercioService {
                         solicitudesVinculadas = solicitud.exists()
                                 ? List.of(solicitud)
                                 : transaction.get(firestore.collection(SOLICITUDES_COLLECTION)
-                                        .whereEqualTo("comercioId", documento.getId())).get().getDocuments();
+                                                  .whereEqualTo("comercioId", documento.getId())).get().getDocuments();
                     } else {
                         solicitudesVinculadas = transaction.get(firestore.collection(SOLICITUDES_COLLECTION)
                                 .whereEqualTo("comercioId", documento.getId())).get().getDocuments();

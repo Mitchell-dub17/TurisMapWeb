@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TurisMap Admin — Dashboard BI</title>
+    <link rel="stylesheet" th:href="@{/css/dashboard-bi.css(v=2)}">
+</head>
+<body>
+
+<div class="admin-layout">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <span class="brand-icon" aria-hidden="true">⌖</span>
+            <div class="brand-text">
+                <h2>TurisMap</h2>
+                <small>ADMINISTRACIÓN</small>
+            </div>
+        </div>
+
+        <nav aria-label="Menú administrativo">
+            <a th:href="@{/admin/dashboard}" class="active">
+                <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+                <span>Dashboard BI</span>
+            </a>
+
+            <a th:href="@{/admin}">
+                <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                <span>Volver al Panel Admin</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <button type="button" class="btn-logout" onclick="localStorage.clear(); window.location.replace('/login');">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+                <span>Cerrar Sesión</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- CONTENIDO PRINCIPAL BI (ADMIN) -->
+    <main class="main-content">
+        <div class="content-header">
+            <div>
+                <span class="eyebrow-tag">INTELIGENCIA DE NEGOCIOS · DIRECCIÓN GENERAL</span>
+                <h1 class="page-title">Resumen Estratégico TurisMap</h1>
+                <p class="page-subtitle">Flujo ejecutivo de lo estratégico (KPIs) a lo analítico (tendencias) y táctico (operación).</p>
+                <div class="bi-question-pill">
+                    <span>Pregunta clave: ¿Cumplimos la meta de comercios activos, suscripciones y tiempos de aprobación?</span>
+                </div>
+            </div>
+
+            <div class="bi-topbar-controls">
+                <select id="bi-admin-departamento" class="bi-dept-select" aria-label="Departamento BI">
+                    <option value="comercial">Dirección Comercial & Planes</option>
+                    <option value="operaciones">Operaciones & Aprobaciones</option>
+                    <option value="adquisicion">Adquisición & Municipios</option>
+                </select>
+                <button type="button" class="btn-secondary" onclick="document.getElementById('modal-bi-reglas-admin').classList.add('active')">
+                    Reglas de Semaforización
+                </button>
+            </div>
+        </div>
+
+        <div class="bi-shell">
+            <!-- PILAR 2: ALERTAS VISUALES -->
+            <div class="bi-alerts-bar">
+                <div class="bi-alerts-label">
+                    <span>Alertas Visuales · Semaforización</span>
+                </div>
+                <div class="bi-semaforo-group" id="bi-admin-semaforo-filtros">
+                    <button type="button" class="bi-semaforo-btn active" data-bi-status="all">Todos</button>
+                    <button type="button" class="bi-semaforo-btn" data-bi-status="ok">
+                        <span class="bi-dot bi-dot-ok"></span>
+                        <span>En Meta (<strong id="bi-admin-count-ok">0</strong>)</span>
+                    </button>
+                    <button type="button" class="bi-semaforo-btn" data-bi-status="warn">
+                        <span class="bi-dot bi-dot-warn"></span>
+                        <span>Observación (<strong id="bi-admin-count-warn">0</strong>)</span>
+                    </button>
+                    <button type="button" class="bi-semaforo-btn" data-bi-status="risk">
+                        <span class="bi-dot bi-dot-risk"></span>
+                        <span>Riesgo SLA (<strong id="bi-admin-count-risk">0</strong>)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- PILAR 1: KPIS CENTRALES -->
+            <section class="bi-kpi-grid" id="bi-admin-kpi-grid" aria-label="KPIs Centrales de Administración">
+                <article class="bi-kpi-card" data-bi-kpi="mrr">
+                    <div>
+                        <div class="bi-kpi-top">
+                            <span class="bi-kpi-accent"></span>
+                            <span class="status-pill status-unpublished"><span class="status-dot"></span>Sin datos</span>
+                        </div>
+                        <p class="bi-kpi-title">Ingresos Recurrentes (Planes)</p>
+                        <p class="bi-kpi-value" id="bi-kpi-ingresos">$0.00</p>
+                    </div>
+                    <div class="bi-kpi-footer">
+                        <span>Planes $5 · $15 · $25</span>
+                        <span>MRR</span>
+                    </div>
+                </article>
+
+                <article class="bi-kpi-card" data-bi-kpi="comercios">
+                    <div>
+                        <div class="bi-kpi-top">
+                            <span class="bi-kpi-accent"></span>
+                            <span class="status-pill status-unpublished"><span class="status-dot"></span>Sin datos</span>
+                        </div>
+                        <p class="bi-kpi-title">Comercios Activos en Mapa</p>
+                        <p class="bi-kpi-value" id="bi-kpi-comercios">0</p>
+                    </div>
+                    <div class="bi-kpi-footer">
+                        <span>Publicados en Firestore</span>
+                        <span>Directorio</span>
+                    </div>
+                </article>
+
+                <article class="bi-kpi-card" data-bi-kpi="conversion">
+                    <div>
+                        <div class="bi-kpi-top">
+                            <span class="bi-kpi-accent"></span>
+                            <span class="status-pill status-unpublished"><span class="status-dot"></span>Sin datos</span>
+                        </div>
+                        <p class="bi-kpi-title">Tasa de Aprobación</p>
+                        <p class="bi-kpi-value" id="bi-kpi-conversion">—</p>
+                    </div>
+                    <div class="bi-kpi-footer">
+                        <span>Meta operativa: ≥ 90%</span>
+                        <span>Solicitudes</span>
+                    </div>
+                </article>
+
+                <article class="bi-kpi-card" data-bi-kpi="riesgo">
+                    <div>
+                        <div class="bi-kpi-top">
+                            <span class="bi-kpi-accent"></span>
+                            <span class="status-pill status-unpublished"><span class="status-dot"></span>Sin datos</span>
+                        </div>
+                        <p class="bi-kpi-title">Solicitudes Estancadas (&gt;24h)</p>
+                        <p class="bi-kpi-value" id="bi-kpi-estancadas">0</p>
+                    </div>
+                    <div class="bi-kpi-footer">
+                        <span>Máximo permitido: 1</span>
+                        <span>SLA</span>
+                    </div>
+                </article>
+            </section>
+
+            <!-- PILAR 4A: JERARQUÍA VISUAL (NIVEL ANALÍTICO) -->
+            <section class="bi-analytical-grid" aria-label="Nivel Analítico">
+                <article class="bento-card">
+                    <div class="bento-card-header">
+                        <div>
+                            <h2 class="bento-card-title">Tendencia Temporal de Solicitudes e Ingresos</h2>
+                            <p class="page-subtitle" style="font-size: 12.5px;">Evolución mensual comparada contra meta</p>
+                        </div>
+                        <div class="bi-chart-legend">
+                            <span>■ Real</span>
+                            <span>┄ Meta</span>
+                        </div>
+                    </div>
+
+                    <div class="bi-chart-box">
+                        <div class="bi-bars-stage" id="bi-admin-trend-bars">
+                            <div class="bi-bar-col"><span class="bi-bar-val">0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
+                            <div class="bi-bar-col"><span class="bi-bar-val">0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
+                            <div class="bi-bar-col"><span class="bi-bar-val">0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
+                            <div class="bi-bar-col"><span class="bi-bar-val">0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
+                            <div class="bi-bar-col"><span class="bi-bar-val">0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
+                            <div class="bi-bar-col"><span class="bi-bar-val">0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
+                        </div>
+                        <div class="bi-bars-labels" id="bi-admin-trend-labels">
+                            <span>Mes 1</span>
+                            <span>Mes 2</span>
+                            <span>Mes 3</span>
+                            <span>Mes 4</span>
+                            <span>Mes 5</span>
+                            <span>Mes 6</span>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="bento-card">
+                    <div class="bento-card-header">
+                        <div>
+                            <h2 class="bento-card-title">Top Planes y Municipios</h2>
+                            <p class="page-subtitle" style="font-size: 12.5px;">Concentración de demanda comercial</p>
+                        </div>
+                        <span class="bento-step-pill">TOP 4</span>
+                    </div>
+
+                    <div class="bi-top-list" id="bi-admin-top-list">
+                        <div>
+                            <div class="bi-top-row-head"><span>Plan Socio Premium ($25)</span><span>0 (0%)</span></div>
+                            <div class="bi-progress-track"><div class="bi-progress-fill" style="width: 0%;"></div></div>
+                        </div>
+                        <div>
+                            <div class="bi-top-row-head"><span>Plan Socio TurisMap ($15)</span><span>0 (0%)</span></div>
+                            <div class="bi-progress-track"><div class="bi-progress-fill" style="width: 0%;"></div></div>
+                        </div>
+                        <div>
+                            <div class="bi-top-row-head"><span>Plan Presencia Básica ($5)</span><span>0 (0%)</span></div>
+                            <div class="bi-progress-track"><div class="bi-progress-fill" style="width: 0%;"></div></div>
+                        </div>
+                        <div>
+                            <div class="bi-top-row-head"><span>Municipio Líder en Ruta</span><span>0 (0%)</span></div>
+                            <div class="bi-progress-track"><div class="bi-progress-fill" style="width: 0%;"></div></div>
+                        </div>
+                    </div>
+
+                    <div class="bi-rule-footnote">
+                        <span>Regla de negocio:</span>
+                        <strong>Priorizar revisión Plan $25 (&lt; 12h)</strong>
+                    </div>
+                </article>
+            </section>
+
+            <!-- PILAR 4B: JERARQUÍA VISUAL (NIVEL TÁCTICO) -->
+            <section class="table-card-pro" aria-label="Nivel Táctico Operativo">
+                <div style="padding: 20px 24px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                    <div>
+                        <h2 class="bento-card-title">Desglose Táctico de Control y Acciones Inmediatas</h2>
+                        <p class="page-subtitle" style="font-size: 12.5px;">Registros prioritarios según reglas de semaforización</p>
+                    </div>
+                    <span class="bento-step-pill" id="bi-admin-tactical-status">EN ESPERA DE DATOS</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="solicitudes-table">
+                        <thead>
+                        <tr>
+                            <th>COMERCIO / SOLICITUD</th>
+                            <th>MUNICIPIO Y PLAN</th>
+                            <th>TIEMPO / MÉTRICA SLA</th>
+                            <th>SEMÁFORO Y ACCIÓN TÁCTICA</th>
+                        </tr>
+                        </thead>
+                        <tbody id="bi-admin-tactical-body">
+                        <tr>
+                            <td colspan="4" class="table-loading">
+                                Sin registros cargados. Se poblará al enlazar las colecciones de comercios y solicitudes desde Firestore.
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- PILAR 3: DATOS CENTRALIZADOS -->
+            <div class="bi-central-sync-strip">
+                <div class="bi-sync-info">
+                    <div class="bi-sync-icon" aria-hidden="true">
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <circle cx="6" cy="12" r="2.5"></circle>
+                            <circle cx="18" cy="6" r="2.5"></circle>
+                            <circle cx="18" cy="18" r="2.5"></circle>
+                            <line x1="8.2" y1="10.8" x2="15.8" y2="7.2"></line>
+                            <line x1="8.2" y1="13.2" x2="15.8" y2="16.8"></line>
+                        </svg>
+                    </div>
+                    <div>
+                        <strong style="font-size: 13.5px; display: block;">Datos Centralizados · Firebase Firestore + Spring Boot</strong>
+                        <span style="font-size: 12px; color: #64748B;">Fuente única de verdad sincronizada con la app móvil y el portal de socios</span>
+                    </div>
+                </div>
+                <div class="bi-sync-endpoints">
+                    <span class="bi-endpoint-chip">/api/comercios</span>
+                    <span class="bi-endpoint-chip">/api/solicitudes/admin/todas</span>
+                    <span class="bi-endpoint-chip">/api/lugares</span>
+                    <span class="bi-endpoint-chip">/api/usuarios</span>
+                </div>
+            </div>
+
+            <footer class="bi-thesis-footer">
+                “Un buen dashboard responde preguntas empresariales, no es una simple acumulación de datos.”
+            </footer>
+        </div>
+    </main>
+</div>
+
+<!-- MODAL REGLAS DE SEMAFORIZACIÓN -->
+<div class="modal-overlay" id="modal-bi-reglas-admin">
+    <div class="modal-card" style="max-width: 520px;">
+        <button type="button" class="btn-modal-close" onclick="document.getElementById('modal-bi-reglas-admin').classList.remove('active')">✕</button>
+        <div class="modal-header">
+            <span class="modal-badge">GOBERNANZA DE DATOS BI</span>
+            <h3 class="modal-title">Reglas de Semaforización</h3>
+            <p class="modal-subtitle">Criterios operativos para detección temprana de riesgos en TurisMap</p>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="detalle-item" style="background: #ECFDF5; border-color: #A7F3D0;">
+                <strong style="color: #059669;">● Verde — En Meta</strong>
+                <span>Cumplimiento ≥ 95% de la meta comercial o solicitudes atendidas en menos de 12 horas.</span>
+            </div>
+            <div class="detalle-item" style="background: #FFFBEB; border-color: #FDE68A;">
+                <strong style="color: #D97706;">● Amarillo — En Observación</strong>
+                <span>Cumplimiento entre 80% y 94%, o solicitudes pendientes entre 12 y 24 horas.</span>
+            </div>
+            <div class="detalle-item" style="background: #FEF2F2; border-color: #FECACA;">
+                <strong style="color: #DC2626;">● Rojo — Riesgo Crítico (SLA Vencido)</strong>
+                <span>Cumplimiento menor al 80%, comercios sin coordenadas GPS o solicitudes estancadas &gt; 24 horas.</span>
+            </div>
+        </div>
+        <div class="modal-actions-footer">
+            <button type="button" class="btn-primary" onclick="document.getElementById('modal-bi-reglas-admin').classList.remove('active')">Entendido</button>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>
