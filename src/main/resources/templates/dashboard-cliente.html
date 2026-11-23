@@ -307,6 +307,15 @@
 </div>
 
 <script>
+    (function verificarSesionClienteDashboard() {
+        const token = localStorage.getItem('token');
+        const rol = (localStorage.getItem('userTipo') || '').trim().toLowerCase();
+        if (!token || rol !== 'cliente') {
+            ['token', 'userTipo', 'userName', 'userCorreo', 'userTelefono'].forEach(k => localStorage.removeItem(k));
+            window.location.replace('/login');
+        }
+    })();
+
     async function cerrarSesionClienteDashboard() {
         ['token', 'userTipo', 'userName', 'userCorreo', 'userTelefono'].forEach(k => localStorage.removeItem(k));
         try {

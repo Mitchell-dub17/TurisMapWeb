@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.concurrent.CompletableFuture;
 
 @Slf4j
@@ -107,7 +108,13 @@ public class ComercioController {
                                 .<ResponseEntity<?>>thenApply(ResponseEntity::ok);
                     })
                     .exceptionally(ex -> {
-                        Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                        Throwable cause = ex;
+                        while (cause.getCause() != null && cause.getCause() != cause) {
+                            cause = cause.getCause();
+                        }
+                        if (cause instanceof NoSuchElementException) {
+                            return ResponseEntity.notFound().build();
+                        }
                         log.error("Error al actualizar comercio del cliente: {}", id, cause);
                         return ResponseEntity.status(500).body(Map.of("error", "Error al actualizar comercio"));
                     });
@@ -116,7 +123,13 @@ public class ComercioController {
         return comercioService.actualizarComercio(id, comercio)
                 .<ResponseEntity<?>>thenApply(ResponseEntity::ok)
                 .exceptionally(ex -> {
-                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    Throwable cause = ex;
+                    while (cause.getCause() != null && cause.getCause() != cause) {
+                        cause = cause.getCause();
+                    }
+                    if (cause instanceof NoSuchElementException) {
+                        return ResponseEntity.notFound().build();
+                    }
                     log.error("Error al actualizar comercio: {}", cause.getMessage());
                     if (cause instanceof IllegalArgumentException || cause instanceof IllegalStateException) {
                         return ResponseEntity.badRequest().body(Map.of("error", cause.getMessage()));

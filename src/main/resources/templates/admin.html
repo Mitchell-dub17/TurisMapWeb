@@ -713,7 +713,7 @@
                 </button>
             </div>
 
-            <form id="formAgregarNegocio" class="form-container" novalidate>
+            <form id="formAgregarNegocio" class="form-container">
                 <input type="hidden" id="comercio-id" value="">
                 <input type="hidden" id="solicitud-id" value="">
 
@@ -761,30 +761,19 @@
                         <input type="text" id="direccion" placeholder="Ej. 2da Avenida Norte, Barrio El Centro">
                     </div>
 
-                    <div class="form-group">
-                        <label for="latitud">Latitud</label>
-                        <input type="number" step="any" id="latitud" placeholder="Ej. 13.8765">
-                    </div>
-
-                    <div class="form-group">
-                        <label for="longitud">Longitud</label>
-                        <input type="number" step="any" id="longitud" placeholder="Ej. -89.5432">
-                    </div>
-
                     <div class="form-group span-2">
                         <label for="telefono">Teléfono de Contacto *</label>
                         <input type="tel" id="telefono" placeholder="Ej. 7000-0000">
                     </div>
 
-                    <!-- Coordenadas GPS vinculadas con admin.js -->
                     <div class="form-group span-2">
-                        <label for="comercio-latitud">Latitud GPS (Requerida para la App) *</label>
-                        <input type="number" step="any" id="comercio-latitud" placeholder="Ej. 13.8705" required>
+                        <label for="latitud">Latitud GPS (Requerida para la App) *</label>
+                        <input type="number" step="any" id="latitud" placeholder="Ej. 13.8705" required>
                     </div>
 
                     <div class="form-group span-2">
-                        <label for="comercio-longitud">Longitud GPS (Requerida para la App) *</label>
-                        <input type="number" step="any" id="comercio-longitud" placeholder="Ej. -89.8465" required>
+                        <label for="longitud">Longitud GPS (Requerida para la App) *</label>
+                        <input type="number" step="any" id="longitud" placeholder="Ej. -89.8465" required>
                     </div>
 
                     <div class="form-group span-2">
@@ -922,7 +911,7 @@
                     <button type="button" class="btn-secondary" onclick="cerrarFormLugar()">Volver al Listado</button>
                 </div>
 
-                <form id="formLugar" class="form-container" novalidate>
+                <form id="formLugar" class="form-container">
                     <input type="hidden" id="lugar-id" value="">
 
                     <div class="form-grid">

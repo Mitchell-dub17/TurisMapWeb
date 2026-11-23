@@ -885,6 +885,13 @@ function seleccionarPestana(tab) {
 }
 
 function mostrarListaNegocios() {
+    if (hayCambiosPendientes() && !window.confirm('Tienes cambios sin guardar. ¿Descartarlos y volver al listado de negocios?')) {
+        return;
+    }
+    portalCliente.comercioActual = null;
+    portalCliente.resenasCargadasPara = null;
+    portalCliente.cambiosInformacionPendientes = false;
+    portalCliente.cambiosGaleriaPendientes = false;
     document.getElementById('gestion-comercio').hidden = true;
     document.getElementById('mis-negocios').hidden = false;
     document.getElementById('solicitudes').hidden = true;
@@ -929,20 +936,31 @@ function mostrarNotificacion(mensaje, tipo = 'exito', duracion = 4500) {
     texto.textContent = mensaje;
 
     const btnCerrar = document.createElement('button');
+    btnCerrar.type = 'button';
     btnCerrar.className = 'toast-close';
-    btnCerrar.innerHTML = '&times;';
+    btnCerrar.textContent = '×';
     btnCerrar.setAttribute('aria-label', 'Cerrar alerta');
-    btnCerrar.onclick = () => cerrarToast(toast);
+    btnCerrar.addEventListener('click', () => cerrarToast(toast));
 
     toast.append(icono, texto, btnCerrar);
     contenedor.appendChild(toast);
 
+    let cerrado = false;
     const temporizador = setTimeout(() => cerrarToast(toast), duracion);
 
     function cerrarToast(elemento) {
+        if (cerrado) return;
+        cerrado = true;
         clearTimeout(temporizador);
         elemento.classList.add('toast-hiding');
-        elemento.addEventListener('animationend', () => elemento.remove());
+        const eliminar = () => {
+            clearTimeout(fallbackTimer);
+            if (elemento.isConnected) {
+                elemento.remove();
+            }
+        };
+        const fallbackTimer = setTimeout(eliminar, 350);
+        elemento.addEventListener('animationend', eliminar, { once: true });
     }
 }
 
@@ -977,6 +995,8 @@ function etiquetaEstadoSolicitud(estado) {
     const normalizado = String(estado || 'PENDIENTE').toUpperCase();
     if (normalizado === 'APROBADO') return 'Aprobada';
     if (normalizado === 'RECHAZADO') return 'Rechazada';
+    if (normalizado === 'COMERCIO_REGISTRADO') return 'Comercio registrado';
+    if (normalizado === 'COMERCIO_REGISTRADO_Y_PUBLICADO') return 'Comercio registrado y publicado';
     return 'En revisión';
 }
 
@@ -984,6 +1004,8 @@ function claseEstadoSolicitud(estado) {
     const normalizado = String(estado || 'PENDIENTE').toUpperCase();
     if (normalizado === 'APROBADO') return 'status-approved';
     if (normalizado === 'RECHAZADO') return 'status-rejected';
+    if (normalizado === 'COMERCIO_REGISTRADO') return 'status-registered';
+    if (normalizado === 'COMERCIO_REGISTRADO_Y_PUBLICADO') return 'status-published';
     return 'status-pending';
 }
 

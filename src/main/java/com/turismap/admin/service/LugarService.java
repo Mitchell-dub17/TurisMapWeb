@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.concurrent.CompletableFuture;
 
 @Slf4j
@@ -26,7 +27,15 @@ public class LugarService {
     }
 
     public CompletableFuture<Lugar> actualizarLugar(String id, Lugar lugar) {
-        return firestoreRepository.update(COLLECTION, id, lugar);
+        return firestoreRepository.findById(COLLECTION, id, Lugar.class)
+                .thenCompose(existente -> {
+                    if (existente == null) {
+                        return CompletableFuture.failedFuture(
+                                new NoSuchElementException("Lugar no encontrado: " + id));
+                    }
+                    lugar.setId(id);
+                    return firestoreRepository.update(COLLECTION, id, lugar);
+                });
     }
 
     public CompletableFuture<Void> eliminarLugar(String id) {

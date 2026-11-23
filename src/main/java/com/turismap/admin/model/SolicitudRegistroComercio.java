@@ -21,6 +21,7 @@ public class SolicitudRegistroComercio {
     // Información del Negocio / Establecimiento
     private String nombreNegocio;
     private String municipio;
+    private String lugarId;
     private String categoria;
     private String direccion;
     private String descripcion;
@@ -32,7 +33,24 @@ public class SolicitudRegistroComercio {
     private String planId;        // ID del plan: "presencia_basica", "socio_turismap", "socio_premium"
     private String planNombre;    // Nombre del plan para referencia
     private String propietarioUid;
+    private String comercioId;
     private String estado;        // PENDIENTE, APROBADO, RECHAZADO, COMERCIO_REGISTRADO, COMERCIO_REGISTRADO_Y_PUBLICADO
     private String motivoRechazo; // Motivo opcional cuando la solicitud es rechazada
     private String fechaRegistro; // Fecha ISO-8601
+
+    public String getLugarId() {
+        return lugarId;
+    }
+
+    public void setLugarId(String lugarId) {
+        this.lugarId = lugarId;
+    }
+
+    public String getComercioId() {
+        return comercioId;
+    }
+
+    public void setComercioId(String comercioId) {
+        this.comercioId = comercioId;
+    }
 }

@@ -3,6 +3,7 @@ package com.turismap.admin.service;
 import com.google.cloud.Timestamp;
 import com.google.cloud.firestore.DocumentReference;
 import com.google.cloud.firestore.DocumentSnapshot;
+import com.google.cloud.firestore.FieldValue;
 import com.google.cloud.firestore.Firestore;
 import com.google.cloud.firestore.QueryDocumentSnapshot;
 import com.google.firebase.cloud.FirestoreClient;
@@ -17,6 +18,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -290,38 +292,44 @@ public class ComercioService {
     public CompletableFuture<Comercio> actualizarComercio(String id, Comercio comercio) {
         return firestoreRepository.findById(COLLECTION, id, Comercio.class)
                 .thenCompose(existente -> {
-                    if (existente != null) {
-                        comercio.setCreadoEn(existente.getCreadoEn());
-                        if (comercio.getEstado() == null) {
-                            comercio.setEstado(existente.getEstado());
-                        }
-                        if (comercio.getDestacado() == null) {
-                            comercio.setDestacado(existente.getDestacado());
-                        }
-                        if (comercio.getSolicitudId() == null) {
-                            comercio.setSolicitudId(existente.getSolicitudId());
-                        }
-                        if (comercio.getLugarId() == null || comercio.getLugarId().isBlank()) {
-                            comercio.setLugarId(existente.getLugarId());
-                        }
+                    if (existente == null) {
+                        return CompletableFuture.failedFuture(
+                                new NoSuchElementException("Comercio no encontrado: " + id));
+                    }
 
-                        // Preservar coordenadas GPS si la petición no incluye valores nuevos
-                        if (comercio.getLatitud() == null || comercio.getLongitud() == null
-                                || comercio.getLatitud() == 0.0 || comercio.getLongitud() == 0.0) {
+                    comercio.setCreadoEn(existente.getCreadoEn());
+                    if (comercio.getEstado() == null) {
+                        comercio.setEstado(existente.getEstado());
+                    }
+                    if (comercio.getDestacado() == null) {
+                        comercio.setDestacado(existente.getDestacado());
+                    }
+                    if (comercio.getSolicitudId() == null) {
+                        comercio.setSolicitudId(existente.getSolicitudId());
+                    }
+                    if (comercio.getLugarId() == null || comercio.getLugarId().isBlank()) {
+                        comercio.setLugarId(existente.getLugarId());
+                    }
+
+                    // Preservar coordenadas GPS si la petición no incluye valores nuevos
+                    if (comercio.getLatitud() == null || comercio.getLongitud() == null
+                            || comercio.getLatitud() == 0.0 || comercio.getLongitud() == 0.0) {
+                        if (comercio.getCoordenadas() == null
+                                || comercio.getCoordenadas().getLatitud() == null
+                                || comercio.getCoordenadas().getLongitud() == null) {
                             comercio.setLatitud(existente.getLatitud());
                             comercio.setLongitud(existente.getLongitud());
                             comercio.setCoordenadas(existente.getCoordenadas());
                         }
-
-                        String planNormalizado = normalizarPlanId(comercio.getPlanId());
-                        if (planNormalizado == null) {
-                            comercio.setPlanId(existente.getPlanId());
-                        } else {
-                            comercio.setPlanId(planNormalizado);
-                        }
-                    } else {
-                        comercio.setPlanId(normalizarPlanId(comercio.getPlanId()));
                     }
+
+                    String planNormalizado = normalizarPlanId(comercio.getPlanId());
+                    if (planNormalizado == null) {
+                        comercio.setPlanId(existente.getPlanId());
+                    } else {
+                        comercio.setPlanId(planNormalizado);
+                    }
+
                     comercio.setId(id);
                     comercio.setActualizadoEn(Timestamp.now());
                     prepararComercio(comercio);
@@ -433,7 +441,66 @@ public class ComercioService {
     }
 
     public CompletableFuture<Void> eliminarComercio(String id) {
-        return firestoreRepository.delete(COLLECTION, id);
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                Firestore firestore = FirestoreClient.getFirestore();
+                DocumentReference comercioRef = firestore.collection(COLLECTION).document(id);
+
+                firestore.runTransaction(transaction -> {
+                    DocumentSnapshot comercioDoc = transaction.get(comercioRef).get();
+                    if (!comercioDoc.exists()) {
+                        return null;
+                    }
+
+                    String solicitudId = encontrarCampo(comercioDoc.getData(), "solicitudId");
+                    List<DocumentReference> solicitudesADesvincular = new ArrayList<>();
+
+                    if (solicitudId != null && !solicitudId.isBlank()) {
+                        DocumentReference solicitudRef =
+                                firestore.collection(SOLICITUDES_COLLECTION).document(solicitudId);
+                        DocumentSnapshot solicitudDoc = transaction.get(solicitudRef).get();
+                        if (solicitudDoc.exists()) {
+                            solicitudesADesvincular.add(solicitudRef);
+                        }
+                    }
+
+                    List<QueryDocumentSnapshot> vinculadasPorComercio = transaction.get(
+                            firestore.collection(SOLICITUDES_COLLECTION).whereEqualTo("comercioId", id)
+                    ).get().getDocuments();
+                    for (DocumentSnapshot solDoc : vinculadasPorComercio) {
+                        boolean yaAgregada = solicitudesADesvincular.stream()
+                                .anyMatch(ref -> ref.getId().equals(solDoc.getId()));
+                        if (!yaAgregada) {
+                            solicitudesADesvincular.add(solDoc.getReference());
+                        }
+                    }
+
+                    for (DocumentReference solRef : solicitudesADesvincular) {
+                        Map<String, Object> updates = new LinkedHashMap<>();
+                        updates.put("comercioId", FieldValue.delete());
+                        updates.put("estado", "APROBADO");
+                        transaction.update(solRef, updates);
+                    }
+
+                    transaction.delete(comercioRef);
+                    return null;
+                }).get();
+
+                log.info("Comercio {} eliminado y solicitudes vinculadas actualizadas", id);
+                return null;
+            } catch (Exception e) {
+                if (e instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+                Throwable cause = e instanceof java.util.concurrent.ExecutionException && e.getCause() != null
+                        ? e.getCause()
+                        : e;
+                if (cause instanceof RuntimeException runtimeException) {
+                    throw runtimeException;
+                }
+                throw new CompletionException(cause);
+            }
+        });
     }
 
     public CompletableFuture<Comercio> obtenerComercioPorId(String id) {
@@ -455,8 +522,12 @@ public class ComercioService {
                 var documentosRaiz = coleccion.whereEqualTo("propietarioUid", propietarioUid).get().get();
 
                 Map<String, Comercio> comerciosPorId = new LinkedHashMap<>();
-                documentosRaiz.getDocuments().forEach(documento ->
-                        comerciosPorId.put(documento.getId(), mapearComercio(documento)));
+                documentosRaiz.getDocuments().forEach(documento -> {
+                    Comercio mapeado = mapearComercio(documento);
+                    if (mapeado != null) {
+                        comerciosPorId.put(documento.getId(), mapeado);
+                    }
+                });
 
                 int coincidenciasLegadas = 0;
                 try {
@@ -489,8 +560,12 @@ public class ComercioService {
                     var documentos = coleccion.get().get();
                     documentos.getDocuments().stream()
                             .filter(documento -> propietarioUid.equals(encontrarPropietarioUid(documento.getData())))
-                            .forEach(documento ->
-                                    comerciosPorId.put(documento.getId(), mapearComercio(documento)));
+                            .forEach(documento -> {
+                                Comercio mapeado = mapearComercio(documento);
+                                if (mapeado != null) {
+                                    comerciosPorId.put(documento.getId(), mapeado);
+                                }
+                            });
                     log.info("Consulta compatible de comercios: se encontraron {} documentos asociados",
                             comerciosPorId.size());
                 }
@@ -507,7 +582,14 @@ public class ComercioService {
     }
 
     private Comercio mapearComercio(DocumentSnapshot documento) {
-        Map<String, Object> datos = new LinkedHashMap<>(documento.getData());
+        if (documento == null || !documento.exists()) {
+            return null;
+        }
+        Map<String, Object> rawData = documento.getData();
+        if (rawData == null) {
+            return null;
+        }
+        Map<String, Object> datos = new LinkedHashMap<>(rawData);
         for (Object valor : new ArrayList<>(datos.values())) {
             if (valor instanceof Map<?, ?> mapaAnidado) {
                 mapaAnidado.forEach((clave, valorAnidado) -> {
@@ -541,18 +623,27 @@ public class ComercioService {
         comercio.setServicios(listaStrings(datos.get("servicios")));
         comercio.setImagenUrls(listaStrings(datos.get("imagenUrls")));
 
-        // Mapear coordenadas
+        // Mapear coordenadas soportando formato anidado (coordenadas.{latitud, longitud}) y plano (latitud/longitud)
+        Double latitudPlana = valorDouble(datos.get("latitud"));
+        Double longitudPlana = valorDouble(datos.get("longitud"));
+        Double latitudAnidada = null;
+        Double longitudAnidada = null;
+
         Object coordenadasObj = datos.get("coordenadas");
         if (coordenadasObj instanceof Map<?, ?> mapaCoordenadas) {
-            Object lat = mapaCoordenadas.get("latitud");
-            Object lng = mapaCoordenadas.get("longitud");
-            if (lat != null || lng != null) {
-                Coordenadas coordenadas = Coordenadas.builder()
-                        .latitud(lat instanceof Number ? ((Number) lat).doubleValue() : null)
-                        .longitud(lng instanceof Number ? ((Number) lng).doubleValue() : null)
-                        .build();
-                comercio.setCoordenadas(coordenadas);
-            }
+            latitudAnidada = valorDouble(mapaCoordenadas.get("latitud"));
+            longitudAnidada = valorDouble(mapaCoordenadas.get("longitud"));
+        }
+
+        Double latitudFinal = latitudAnidada != null ? latitudAnidada : latitudPlana;
+        Double longitudFinal = longitudAnidada != null ? longitudAnidada : longitudPlana;
+        if (latitudFinal != null || longitudFinal != null) {
+            comercio.setLatitud(latitudFinal);
+            comercio.setLongitud(longitudFinal);
+            comercio.setCoordenadas(Coordenadas.builder()
+                    .latitud(latitudFinal)
+                    .longitud(longitudFinal)
+                    .build());
         }
 
         return comercio;
@@ -576,6 +667,9 @@ public class ComercioService {
     }
 
     private String encontrarPropietarioUid(Map<String, Object> datos) {
+        if (datos == null) {
+            return null;
+        }
         Object propietarioUid = datos.get("propietarioUid");
         if (propietarioUid instanceof String uid && !uid.isBlank()) {
             return uid;
@@ -584,6 +678,9 @@ public class ComercioService {
     }
 
     private String encontrarCampo(Map<String, Object> datos, String campo) {
+        if (datos == null) {
+            return null;
+        }
         Object valor = datos.get(campo);
         if (valor instanceof String texto && !texto.isBlank()) {
             return texto;

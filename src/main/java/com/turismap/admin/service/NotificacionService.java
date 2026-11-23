@@ -66,13 +66,15 @@ public class NotificacionService {
             solicitudIdEfectivo = comercioIdLimpio;
         }
         String nombreLimpio = sanitizarRequerido(nombreNegocio, MAX_NOMBRE_NEGOCIO, NOMBRE_NEGOCIO_POR_DEFECTO);
+        String titulo = "Comercio publicado";
+        String mensaje = "Tu comercio " + nombreLimpio + " ya fue publicado y es visible en TurisMap.";
 
         crearNotificacionEnTransaccion(
                 transaction,
                 propietarioUid,
                 TIPO_SOLICITUD_APROBADA,
-                "",
-                "",
+                titulo,
+                mensaje,
                 solicitudIdEfectivo,
                 comercioIdLimpio,
                 nombreLimpio
@@ -88,13 +90,17 @@ public class NotificacionService {
     ) {
         String nombreLimpio = sanitizarRequerido(nombreNegocio, MAX_NOMBRE_NEGOCIO, NOMBRE_NEGOCIO_POR_DEFECTO);
         String motivoLimpio = sanitizar(motivoOpcional, MAX_MENSAJE);
+        String titulo = "Solicitud rechazada";
+        String mensaje = motivoLimpio.isEmpty()
+                ? "Tu solicitud para " + nombreLimpio + " fue rechazada."
+                : "Tu solicitud para " + nombreLimpio + " fue rechazada. Motivo: " + motivoLimpio;
 
         crearNotificacionEnTransaccion(
                 transaction,
                 propietarioUid,
                 TIPO_SOLICITUD_RECHAZADA,
-                "",
-                motivoLimpio,
+                titulo,
+                mensaje,
                 solicitudId,
                 "",
                 nombreLimpio
