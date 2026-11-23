@@ -31,6 +31,7 @@ public class SolicitudService {
 
     private static final String COLECCION = "solicitudes_comercio";
     private final PlanComercioService planComercioService;
+    private final NotificacionService notificacionService;
 
     private Firestore getFirestore() {
         return FirestoreClient.getFirestore();
@@ -355,11 +356,16 @@ public class SolicitudService {
     }
 
     public CompletableFuture<Boolean> actualizarEstado(String id, String nuevoEstado) {
+        return actualizarEstado(id, nuevoEstado, null);
+    }
+
+    public CompletableFuture<Boolean> actualizarEstado(String id, String nuevoEstado, String motivo) {
         String estadoNormalizado = nuevoEstado == null ? "" : nuevoEstado.trim().toUpperCase();
         if (!"APROBADO".equals(estadoNormalizado) && !"RECHAZADO".equals(estadoNormalizado)) {
             return CompletableFuture.failedFuture(
                     new IllegalArgumentException("El estado solicitado no es válido."));
         }
+        String motivoLimpio = notificacionService.sanitizarMotivo(motivo);
 
         return CompletableFuture.supplyAsync(() -> {
             try {
@@ -372,13 +378,43 @@ public class SolicitudService {
                     }
                     String estadoActual = solicitud.getString("estado");
                     String comercioId = solicitud.getString("comercioId");
+                    String propietarioUid = solicitud.getString("propietarioUid");
+                    String nombreNegocio = solicitud.getString("nombreNegocio");
                     if ("COMERCIO_REGISTRADO".equalsIgnoreCase(estadoActual)
                             || "COMERCIO_REGISTRADO_Y_PUBLICADO".equalsIgnoreCase(estadoActual)
                             || (comercioId != null && !comercioId.isBlank())) {
                         throw new IllegalStateException(
                                 "La solicitud ya tiene un comercio registrado y no se puede cambiar su estado manualmente.");
                     }
-                    transaction.update(solicitudRef, "estado", estadoNormalizado);
+
+                    boolean yaEstabaEnMismoEstado = estadoNormalizado.equalsIgnoreCase(estadoActual);
+
+                    Map<String, Object> actualizaciones = new LinkedHashMap<>();
+                    actualizaciones.put("estado", estadoNormalizado);
+                    if ("RECHAZADO".equals(estadoNormalizado) && !motivoLimpio.isEmpty()) {
+                        actualizaciones.put("motivoRechazo", motivoLimpio);
+                    }
+                    transaction.update(solicitudRef, actualizaciones);
+
+                    if (!yaEstabaEnMismoEstado) {
+                        if ("APROBADO".equals(estadoNormalizado)) {
+                            notificacionService.notificarSolicitudAprobada(
+                                    transaction,
+                                    propietarioUid,
+                                    id,
+                                    nombreNegocio
+                            );
+                        } else if ("RECHAZADO".equals(estadoNormalizado)) {
+                            notificacionService.notificarSolicitudRechazada(
+                                    transaction,
+                                    propietarioUid,
+                                    id,
+                                    nombreNegocio,
+                                    motivoLimpio
+                            );
+                        }
+                    }
+
                     return true;
                 }).get();
             } catch (Exception e) {

@@ -33,5 +33,6 @@ public class SolicitudRegistroComercio {
     private String planNombre;    // Nombre del plan para referencia
     private String propietarioUid;
     private String estado;        // PENDIENTE, APROBADO, RECHAZADO, COMERCIO_REGISTRADO, COMERCIO_REGISTRADO_Y_PUBLICADO
+    private String motivoRechazo; // Motivo opcional cuando la solicitud es rechazada
     private String fechaRegistro; // Fecha ISO-8601
 }
