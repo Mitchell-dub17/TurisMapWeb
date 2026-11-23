@@ -56,6 +56,7 @@ public class SecurityConfig {
                                 "/",
                                 "/inicio",
                                 "/login",
+                                "/registro",
                                 "/admin",
                                 "/admin/dashboard",
                                 "/portal-cliente",
@@ -75,7 +76,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
 
                         // 6. Consultas públicas de lugares y reseñas para la web y app
-                        .requestMatchers(HttpMethod.GET, "/api/lugares/**", "/api/resenas/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/lugares", "/api/lugares/**", "/api/resenas/destino/**", "/api/resenas/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/solicitudes/planes").permitAll()
 
                         // 7. API Administrativa exclusiva

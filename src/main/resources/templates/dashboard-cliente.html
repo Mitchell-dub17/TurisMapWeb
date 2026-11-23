@@ -33,7 +33,7 @@
                     </a>
                 </li>
                 <li class="sidebar-logout">
-                    <a href="#" class="logout-link" onclick="event.preventDefault(); ['token','userTipo','userName','userCorreo','userTelefono'].forEach(k => localStorage.removeItem(k)); window.location.replace('/login');">
+                    <a href="#" class="logout-link" onclick="event.preventDefault(); cerrarSesionClienteDashboard();">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
                         <span>Cerrar sesión</span>
                     </a>
@@ -306,5 +306,22 @@
     </div>
 </div>
 
+<script>
+    async function cerrarSesionClienteDashboard() {
+        ['token', 'userTipo', 'userName', 'userCorreo', 'userTelefono'].forEach(k => localStorage.removeItem(k));
+        try {
+            if (window.firebase && typeof window.firebase.auth === 'function') {
+                await window.firebase.auth().signOut();
+            } else if (typeof window.signOut === 'function' && window.auth) {
+                await window.signOut(window.auth);
+            } else if (window.firebaseAuth && typeof window.firebaseAuth.signOut === 'function') {
+                await window.firebaseAuth.signOut();
+            }
+        } catch (error) {
+            console.warn('No se pudo cerrar sesión en Firebase Auth:', error);
+        }
+        window.location.replace('/login');
+    }
+</script>
 </body>
 </html>

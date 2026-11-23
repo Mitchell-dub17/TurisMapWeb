@@ -1,12 +1,14 @@
+const CLAVES_SESION_TURISMAP = ['token', 'userTipo', 'userName', 'userCorreo', 'userTelefono'];
+
 // ==========================================
 // 1. SESIÓN Y NAVEGACIÓN
 // ==========================================
 document.addEventListener('DOMContentLoaded', async () => {
     const token = localStorage.getItem('token');
-    const rol = localStorage.getItem('userTipo');
+    const rol = (localStorage.getItem('userTipo') || '').trim().toLowerCase();
 
     if (!token || rol !== 'admin') {
-        cerrarSesion();
+        await cerrarSesion();
         return;
     }
 
@@ -70,12 +72,27 @@ async function cambiarVista(vista) {
     }
 }
 
+async function extraerMensajeErrorRespuesta(respuesta) {
+    try {
+        const texto = await respuesta.text();
+        if (!texto) return '';
+        try {
+            const data = JSON.parse(texto);
+            return data.mensaje || data.message || data.error || texto;
+        } catch {
+            return texto;
+        }
+    } catch {
+        return '';
+    }
+}
+
 async function fetchAutenticado(url, opciones = {}) {
     const token = localStorage.getItem('token');
-    const rol = localStorage.getItem('userTipo');
+    const rol = (localStorage.getItem('userTipo') || '').trim().toLowerCase();
 
     if (!token || rol !== 'admin') {
-        cerrarSesion();
+        await cerrarSesion();
         throw new Error('La sesión administrativa no está disponible.');
     }
 
@@ -88,21 +105,42 @@ async function fetchAutenticado(url, opciones = {}) {
 
     const respuesta = await fetch(url, { ...opciones, headers });
 
-    if (respuesta.status === 401 || respuesta.status === 403) {
-        cerrarSesion();
-        throw new Error('Sesión no autorizada o expirada.');
+    if (respuesta.status === 401) {
+        await cerrarSesion();
+        throw new Error('Tu sesión ha expirado. Inicia sesión nuevamente.');
+    }
+
+    if (respuesta.status === 403) {
+        const detalle = await extraerMensajeErrorRespuesta(respuesta);
+        const mensaje = detalle || 'No tienes permisos suficientes para realizar esta operación.';
+        alert(mensaje);
+        const errorPermisos = new Error(mensaje);
+        errorPermisos.status = 403;
+        errorPermisos.notificado = true;
+        throw errorPermisos;
     }
 
     if (!respuesta.ok) {
-        const detalle = await respuesta.text();
+        const detalle = await extraerMensajeErrorRespuesta(respuesta);
         throw new Error(detalle || `Error HTTP: ${respuesta.status}`);
     }
 
     return respuesta;
 }
 
-function cerrarSesion() {
-    localStorage.clear();
+async function cerrarSesion() {
+    CLAVES_SESION_TURISMAP.forEach(clave => localStorage.removeItem(clave));
+    try {
+        if (window.firebase && typeof window.firebase.auth === 'function') {
+            await window.firebase.auth().signOut();
+        } else if (typeof window.signOut === 'function' && window.auth) {
+            await window.signOut(window.auth);
+        } else if (window.firebaseAuth && typeof window.firebaseAuth.signOut === 'function') {
+            await window.firebaseAuth.signOut();
+        }
+    } catch (error) {
+        console.warn('No se pudo cerrar sesión en Firebase Auth:', error);
+    }
     window.location.replace('/login');
 }
 
@@ -493,7 +531,9 @@ document.getElementById('formAgregarNegocio')?.addEventListener('submit', async 
         }
     } catch (error) {
         console.error('Error al procesar el negocio:', error);
-        alert(error.message || 'Error al guardar el comercio en la base de datos.');
+        if (!error?.notificado) {
+            alert(error.message || 'Error al guardar el comercio en la base de datos.');
+        }
     } finally {
         btn.disabled = false;
         btn.textContent = document.getElementById('comercio-id').value ? 'Guardar Cambios' : 'Guardar en Firebase';
@@ -506,7 +546,9 @@ window.eliminarComercio = async function(id) {
         await fetchAutenticado(`/api/comercios/${id}`, { method: 'DELETE' });
         await cargarComercios();
     } catch (e) {
-        alert('Error al eliminar comercio');
+        if (!e?.notificado) {
+            alert('Error al eliminar comercio');
+        }
     }
 };
 
@@ -521,7 +563,9 @@ window.publicarComercio = async function(id) {
         await cargarSolicitudes();
         await actualizarBadgeSolicitudesPendientes();
     } catch (e) {
-        alert(e.message || 'Error al publicar comercio');
+        if (!e?.notificado) {
+            alert(e.message || 'Error al publicar comercio');
+        }
     }
 };
 
@@ -857,7 +901,9 @@ window.cambiarRolUsuario = async function(id, nuevoRol) {
         await cargarUsuarios();
     } catch (error) {
         console.error('Error al cambiar rol:', error);
-        alert('Error al modificar el rol del usuario.');
+        if (!error?.notificado) {
+            alert(error.message || 'Error al modificar el rol del usuario.');
+        }
         await cargarUsuarios();
     }
 };
@@ -870,7 +916,9 @@ window.eliminarUsuarioPlataforma = async function(id) {
         await cargarUsuarios();
     } catch (error) {
         console.error('Error al eliminar usuario:', error);
-        alert('Error al eliminar el usuario.');
+        if (!error?.notificado) {
+            alert(error.message || 'Error al eliminar el usuario.');
+        }
     }
 };
 

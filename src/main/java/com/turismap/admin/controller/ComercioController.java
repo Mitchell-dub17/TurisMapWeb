@@ -27,17 +27,12 @@ public class ComercioController {
     private final JwtUtil jwtUtil;
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    @PreAuthorize("hasRole('ADMIN')")
     public CompletableFuture<ResponseEntity<?>> crearComercio(
             @Valid @RequestBody Comercio comercio,
             @RequestParam(required = false) String solicitudId,
             Authentication authentication) {
         log.info("Creando comercio: {}", comercio.getNombre());
-
-        if (solicitudId != null && !solicitudId.isBlank() && esCliente(authentication)) {
-            return CompletableFuture.completedFuture(ResponseEntity.status(403)
-                    .body("Solo un administrador puede registrar un comercio desde una solicitud."));
-        }
 
         CompletableFuture<Comercio> creacion = solicitudId == null || solicitudId.isBlank()
                 ? comercioService.crearComercio(comercio)
@@ -70,7 +65,7 @@ public class ComercioController {
             @RequestHeader(value = "Authorization", required = false) String authorization) {
         log.info("Actualizando comercio: {}", id);
 
-        if (esCliente(authentication)) {
+        if (esCliente(authentication) && !esAdmin(authentication)) {
             String propietarioUid = extraerPropietarioUid(authorization);
             if (propietarioUid == null) {
                 return CompletableFuture.completedFuture(ResponseEntity.status(403)
@@ -85,18 +80,15 @@ public class ComercioController {
                             return CompletableFuture.completedFuture(ResponseEntity.status(403).build());
                         }
 
-                        // Protección de metadatos y vínculos existentes
-                        comercio.setPropietarioUid(propietarioUid);
+                        // Protección estricta de campos privilegiados desde el registro existente
+                        comercio.setPropietarioUid(existente.getPropietarioUid());
+                        comercio.setPlanId(existente.getPlanId());
                         comercio.setEstado(existente.getEstado());
                         comercio.setDestacado(existente.getDestacado());
+                        comercio.setSolicitudId(existente.getSolicitudId());
                         comercio.setCalificacionPromedio(existente.getCalificacionPromedio());
                         comercio.setCantidadResenas(existente.getCantidadResenas());
                         comercio.setLugarId(existente.getLugarId());
-                        comercio.setSolicitudId(existente.getSolicitudId());
-
-                        if (comercio.getPlanId() == null || comercio.getPlanId().isBlank()) {
-                            comercio.setPlanId(existente.getPlanId());
-                        }
 
                         // Preservar coordenadas GPS si no se enviaron en la petición
                         if (comercio.getLatitud() == null || comercio.getLongitud() == null ||
@@ -193,11 +185,23 @@ public class ComercioController {
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
-    public CompletableFuture<ResponseEntity<?>> obtenerComercio(@PathVariable String id) {
+    public CompletableFuture<ResponseEntity<?>> obtenerComercio(
+            @PathVariable String id,
+            Authentication authentication,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
         return comercioService.obtenerComercioPorId(id)
                 .<ResponseEntity<?>>thenApply(comercio -> {
                     if (comercio == null) {
                         return ResponseEntity.notFound().build();
+                    }
+                    if (esCliente(authentication) && !esAdmin(authentication)) {
+                        String uidAutenticado = extraerPropietarioUid(authorization);
+                        boolean esPropio = uidAutenticado != null && uidAutenticado.equals(comercio.getPropietarioUid());
+                        boolean estaPublicado = "publicado".equalsIgnoreCase(comercio.getEstado());
+                        if (!esPropio && !estaPublicado) {
+                            return ResponseEntity.status(403)
+                                    .body("No tienes permiso para acceder a este comercio.");
+                        }
                     }
                     return ResponseEntity.ok(comercio);
                 })
@@ -208,7 +212,7 @@ public class ComercioController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    @PreAuthorize("hasRole('ADMIN')")
     public CompletableFuture<ResponseEntity<?>> obtenerTodosComercios() {
         return comercioService.obtenerTodosComercios()
                 .<ResponseEntity<?>>thenApply(ResponseEntity::ok)
@@ -231,7 +235,17 @@ public class ComercioController {
 
     @GetMapping("/propietario/{propietarioUid}")
     @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
-    public CompletableFuture<ResponseEntity<?>> obtenerComerciosPorPropietario(@PathVariable String propietarioUid) {
+    public CompletableFuture<ResponseEntity<?>> obtenerComerciosPorPropietario(
+            @PathVariable String propietarioUid,
+            Authentication authentication,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        if (esCliente(authentication) && !esAdmin(authentication)) {
+            String uidAutenticado = extraerPropietarioUid(authorization);
+            if (uidAutenticado == null || !uidAutenticado.equals(propietarioUid)) {
+                return CompletableFuture.completedFuture(ResponseEntity.status(403)
+                        .body("No tienes permiso para consultar comercios de otro propietario."));
+            }
+        }
         return comercioService.obtenerComerciosPorPropietario(propietarioUid)
                 .<ResponseEntity<?>>thenApply(ResponseEntity::ok)
                 .exceptionally(ex -> {
@@ -271,6 +285,12 @@ public class ComercioController {
                     log.error("Error al obtener comercios destacados: {}", ex.getMessage());
                     return ResponseEntity.status(500).body("Error al obtener comercios");
                 });
+    }
+
+    private boolean esAdmin(Authentication authentication) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch("ROLE_ADMIN"::equals);
     }
 
     private boolean esCliente(Authentication authentication) {

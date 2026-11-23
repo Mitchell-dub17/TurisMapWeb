@@ -47,6 +47,8 @@ Thumbs.db
 
 # Firebase (NO COMMIT CREDENCIALES REALES)
 firebase-service-account.json
+**/firebase-service-account.json
+**/*firebase-adminsdk*.json
 
 # Application Properties (opcional, si contiene datos sensibles)
 # application.properties
