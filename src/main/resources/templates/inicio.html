@@ -9,7 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" th:href="@{/css/inicio.css}">
     <style>
-        /* Estilos complementarios para el formulario de solicitud básica */
+        /* Estilos del diálogo para continuar la solicitud en la app */
         .modal-overlay {
             position: fixed;
             inset: 0;
@@ -137,138 +137,6 @@
             line-height: 1.5;
         }
 
-        .form-section-title {
-            font-size: 11px;
-            font-weight: 800;
-            color: var(--primary);
-            letter-spacing: 1px;
-            text-transform: uppercase;
-            border-bottom: 1px solid var(--border);
-            padding-bottom: 4px;
-            margin-top: 10px;
-            margin-bottom: 10px;
-        }
-
-        .modal-form {
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-        }
-
-        .form-group {
-            display: flex;
-            flex-direction: column;
-            gap: 5px;
-        }
-
-        .form-group label {
-            font-size: 12px;
-            font-weight: 700;
-            color: #CBD5E1;
-        }
-
-        .form-group input,
-        .form-group select,
-        .form-group textarea {
-            background: #0B0F19;
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 11px 14px;
-            color: #FFFFFF;
-            font-size: 13px;
-            font-family: inherit;
-            outline: none;
-            transition: border-color 0.2s;
-        }
-
-        .form-group select { cursor: pointer; }
-        .form-group input:focus,
-        .form-group select:focus,
-        .form-group textarea:focus { border-color: var(--primary); }
-
-        .form-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 12px;
-        }
-
-        #solicitud-mapa {
-            height: 300px;
-            width: 100%;
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            overflow: hidden;
-            background: #0B0F19;
-            z-index: 1;
-        }
-
-        .mapa-ayuda {
-            color: var(--text-muted);
-            font-size: 12px;
-            margin-top: -8px;
-        }
-
-        .mapa-titulo {
-            font-size: 12px;
-            font-weight: 700;
-            color: #CBD5E1;
-            margin-bottom: -8px;
-        }
-
-        .mapa-error {
-            color: #FF5A78;
-            font-size: 12px;
-            display: none;
-        }
-
-        .error-msg {
-            color: #FF5A78;
-            font-size: 11px;
-            font-weight: 600;
-            display: none;
-        }
-
-        .form-group.has-error input,
-        .form-group.has-error select {
-            border-color: #FF385C !important;
-            background: rgba(255, 56, 92, 0.05) !important;
-        }
-
-        .form-group.has-error .error-msg { display: block; }
-
-        .input-phone-wrapper {
-            display: flex;
-            align-items: center;
-            background: #0B0F19;
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            overflow: hidden;
-        }
-
-        .input-phone-wrapper:focus-within { border-color: var(--primary); }
-        .form-group.has-error .input-phone-wrapper { border-color: #FF385C !important; }
-
-        .phone-prefix {
-            padding: 11px 12px;
-            font-size: 13px;
-            font-weight: 700;
-            color: #94A3B8;
-            background: rgba(255, 255, 255, 0.03);
-            border-right: 1px solid var(--border);
-            user-select: none;
-            white-space: nowrap;
-        }
-
-        .input-phone-wrapper input {
-            border: none !important;
-            background: transparent !important;
-            width: 100%;
-            padding: 11px 14px;
-            outline: none;
-            color: #FFFFFF;
-            font-size: 13px;
-        }
-
         .btn-submit-modal {
             background: var(--primary);
             color: #0B0F19;
@@ -296,25 +164,6 @@
             cursor: not-allowed;
             transform: none;
         }
-
-        .alert-success-modal {
-            background: rgba(0, 209, 102, 0.15);
-            border: 1px solid var(--primary);
-            color: var(--primary);
-            padding: 12px;
-            border-radius: 10px;
-            font-size: 12.5px;
-            font-weight: 700;
-            text-align: center;
-        }
-
-        .modal-privacy {
-            font-size: 11px;
-            color: #64748B;
-            text-align: center;
-            line-height: 1.4;
-            margin-top: 2px;
-        }
     </style>
 </head>
 <body>
@@ -336,11 +185,6 @@
             <a href="#experiencias">Experiencias</a>
             <a href="#turistas">App Móvil</a>
             <a href="#negocios">Para Negocios</a>
-
-            <div class="nav-search">
-                <span>🔍</span>
-                <input type="text" placeholder="Buscar destino o actividad...">
-            </div>
 
             <button type="button" id="theme-toggle" class="theme-switch" aria-label="Cambiar tema">
                 <span class="switch-track">
@@ -439,12 +283,12 @@
                     <div class="app-meta">
                         <small>Descárgalo en</small>
                         <strong>App Store</strong>
-                        <p th:if="${#strings.isEmpty(androidDownloadUrl) and #strings.isEmpty(iosDownloadUrl)}"
-                           class="download-unavailable">
-                            La descarga de la app estará disponible al publicar su versión de demostración.
-                        </p>
                     </div>
                 </a>
+                <p th:if="${#strings.isEmpty(androidDownloadUrl) and #strings.isEmpty(iosDownloadUrl)}"
+                   class="download-unavailable">
+                    La descarga de la app estará disponible al publicar su versión de demostración.
+                </p>
             </div>
 
             <div class="hero-trust">
@@ -926,7 +770,6 @@
 
         document.getElementById('open-turismap-app').addEventListener('click', () => {
             if (selectedPlanId) {
-                sessionStorage.setItem('turismap.pendingPlanId', selectedPlanId);
                 window.location.assign(construirEnlaceApp(selectedPlanId));
             }
         });

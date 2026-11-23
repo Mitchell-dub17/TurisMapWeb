@@ -56,12 +56,4 @@ public class PlanComercioService {
             }
         });
     }
-
-    public CompletableFuture<PlanComercio> actualizarPlan(String id, PlanComercio plan) {
-        return firestoreRepository.update(COLLECTION, id, plan);
-    }
-
-    public CompletableFuture<Void> eliminarPlan(String id) {
-        return firestoreRepository.delete(COLLECTION, id);
-    }
 }

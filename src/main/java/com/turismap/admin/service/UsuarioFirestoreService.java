@@ -52,10 +52,6 @@ public class UsuarioFirestoreService {
         return firestoreRepository.create(COLLECTION, uid, usuario);
     }
 
-    public CompletableFuture<UsuarioFirestore> actualizarUsuario(String uid, UsuarioFirestore usuario) {
-        return firestoreRepository.update(COLLECTION, uid, usuario);
-    }
-
     public CompletableFuture<Void> eliminarUsuario(String id) {
         return firestoreRepository.delete(COLLECTION, id);
     }
@@ -131,9 +127,5 @@ public class UsuarioFirestoreService {
                     usuario.setRol(nuevoRol);
                     return firestoreRepository.update(COLLECTION, id, usuario);
                 });
-    }
-
-    public CompletableFuture<List<UsuarioFirestore>> obtenerUsuariosPorRol(String rol) {
-        return firestoreRepository.findByField(COLLECTION, "rol", rol, UsuarioFirestore.class);
     }
 }

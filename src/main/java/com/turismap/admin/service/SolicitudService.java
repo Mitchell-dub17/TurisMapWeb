@@ -355,10 +355,6 @@ public class SolicitudService {
         return null;
     }
 
-    public CompletableFuture<Boolean> actualizarEstado(String id, String nuevoEstado) {
-        return actualizarEstado(id, nuevoEstado, null);
-    }
-
     public CompletableFuture<Boolean> actualizarEstado(String id, String nuevoEstado, String motivo) {
         String estadoNormalizado = nuevoEstado == null ? "" : nuevoEstado.trim().toUpperCase();
         if (!"APROBADO".equals(estadoNormalizado) && !"RECHAZADO".equals(estadoNormalizado)) {
