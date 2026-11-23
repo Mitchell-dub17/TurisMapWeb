@@ -639,10 +639,16 @@ public class DashboardAdminService {
 
         String municipioLider = "Municipio Líder en Ruta";
         int cantidadLider = 0;
-        for (Map.Entry<String, Integer> entry : porMunicipio.entrySet()) {
-            if (entry.getValue() > cantidadLider) {
-                cantidadLider = entry.getValue();
-                municipioLider = "Municipio Líder: " + entry.getKey();
+        if (!porMunicipio.isEmpty()) {
+            Map.Entry<String, Integer> lider = porMunicipio.entrySet().stream()
+                    .sorted(Comparator.<Map.Entry<String, Integer>>comparingInt(Map.Entry::getValue).reversed()
+                            .thenComparing(Map.Entry::getKey, String.CASE_INSENSITIVE_ORDER)
+                            .thenComparing(Map.Entry::getKey))
+                    .findFirst()
+                    .orElse(null);
+            if (lider != null && lider.getValue() > 0) {
+                cantidadLider = lider.getValue();
+                municipioLider = "Municipio Líder: " + lider.getKey();
             }
         }
 

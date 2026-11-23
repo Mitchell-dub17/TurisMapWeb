@@ -10,6 +10,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.concurrent.CompletableFuture;
 
 @Slf4j
@@ -44,7 +45,14 @@ public class LugarController {
         return lugarService.actualizarLugar(id, lugar)
                 .<ResponseEntity<?>>thenApply(updated -> ResponseEntity.ok(updated))
                 .exceptionally(ex -> {
-                    log.error("Error al actualizar lugar: {}", ex.getMessage());
+                    Throwable cause = ex;
+                    while (cause.getCause() != null && cause.getCause() != cause) {
+                        cause = cause.getCause();
+                    }
+                    if (cause instanceof NoSuchElementException) {
+                        return ResponseEntity.notFound().build();
+                    }
+                    log.error("Error al actualizar lugar: {}", cause.getMessage());
                     return ResponseEntity.status(500).body("Error al actualizar lugar");
                 });
     }

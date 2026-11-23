@@ -14,6 +14,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.concurrent.CompletableFuture;
 
 @Slf4j
@@ -74,7 +75,14 @@ public class ResenaController {
                                 .<ResponseEntity<?>>thenApply(ResponseEntity::ok);
                     })
                     .exceptionally(ex -> {
-                        log.error("Error al actualizar reseña: {}", ex.getMessage());
+                        Throwable cause = ex;
+                        while (cause.getCause() != null && cause.getCause() != cause) {
+                            cause = cause.getCause();
+                        }
+                        if (cause instanceof NoSuchElementException) {
+                            return ResponseEntity.notFound().build();
+                        }
+                        log.error("Error al actualizar reseña: {}", cause.getMessage());
                         return ResponseEntity.status(500).body("Error al actualizar reseña");
                     });
         }
@@ -82,7 +90,14 @@ public class ResenaController {
         return resenaService.actualizarResena(id, resena)
                 .<ResponseEntity<?>>thenApply(ResponseEntity::ok)
                 .exceptionally(ex -> {
-                    log.error("Error al actualizar reseña: {}", ex.getMessage());
+                    Throwable cause = ex;
+                    while (cause.getCause() != null && cause.getCause() != cause) {
+                        cause = cause.getCause();
+                    }
+                    if (cause instanceof NoSuchElementException) {
+                        return ResponseEntity.notFound().build();
+                    }
+                    log.error("Error al actualizar reseña: {}", cause.getMessage());
                     return ResponseEntity.status(500).body("Error al actualizar reseña");
                 });
     }

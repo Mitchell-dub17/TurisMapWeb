@@ -385,9 +385,7 @@ public class DataInitializer implements CommandLineRunner {
                 .activo(true)
                 .build();
 
-        categoriaComercioService.actualizarCategoria("cafeteria_bar", cafeteriaBar)
-                .thenAccept(c -> log.info("Categoría actualizada/creada: {}", c.getNombre()))
-                .join();
+        crearCategoriaSiNoExiste("cafeteria_bar", cafeteriaBar);
 
         // Restaurante / Comida Típica
         CategoriaComercio restauranteComida = CategoriaComercio.builder()
@@ -398,9 +396,7 @@ public class DataInitializer implements CommandLineRunner {
                 .activo(true)
                 .build();
 
-        categoriaComercioService.actualizarCategoria("restaurante_comida", restauranteComida)
-                .thenAccept(c -> log.info("Categoría actualizada/creada: {}", c.getNombre()))
-                .join();
+        crearCategoriaSiNoExiste("restaurante_comida", restauranteComida);
 
         // Hostal / Hotel / Cabañas
         CategoriaComercio hotelCabañas = CategoriaComercio.builder()
@@ -411,9 +407,7 @@ public class DataInitializer implements CommandLineRunner {
                 .activo(true)
                 .build();
 
-        categoriaComercioService.actualizarCategoria("hotel_cabanas", hotelCabañas)
-                .thenAccept(c -> log.info("Categoría actualizada/creada: {}", c.getNombre()))
-                .join();
+        crearCategoriaSiNoExiste("hotel_cabanas", hotelCabañas);
 
         // Artesanías / Souvenirs
         CategoriaComercio artesanias = CategoriaComercio.builder()
@@ -424,9 +418,7 @@ public class DataInitializer implements CommandLineRunner {
                 .activo(true)
                 .build();
 
-        categoriaComercioService.actualizarCategoria("artesanias_souvenirs", artesanias)
-                .thenAccept(c -> log.info("Categoría actualizada/creada: {}", c.getNombre()))
-                .join();
+        crearCategoriaSiNoExiste("artesanias_souvenirs", artesanias);
 
         // Tours / Aventura
         CategoriaComercio toursAventura = CategoriaComercio.builder()
@@ -437,8 +429,18 @@ public class DataInitializer implements CommandLineRunner {
                 .activo(true)
                 .build();
 
-        categoriaComercioService.actualizarCategoria("tours_aventura", toursAventura)
-                .thenAccept(c -> log.info("Categoría actualizada/creada: {}", c.getNombre()))
+        crearCategoriaSiNoExiste("tours_aventura", toursAventura);
+    }
+
+    private void crearCategoriaSiNoExiste(String id, CategoriaComercio categoria) {
+        categoriaComercioService.obtenerCategoriaPorId(id)
+                .thenCompose(existing -> {
+                    if (existing == null) {
+                        return categoriaComercioService.crearCategoria(id, categoria)
+                                .thenAccept(c -> log.info("Categoría creada: {}", c.getNombre()));
+                    }
+                    return CompletableFuture.completedFuture(null);
+                })
                 .join();
     }
 }

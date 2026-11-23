@@ -154,12 +154,36 @@ window.fetchAutenticado = fetchAutenticado;
 // ==========================================
 let archivosParaSubir = [];
 let imagenesExistentes = [];
+let miniaturasObjectUrls = [];
+let mockupObjectUrl = null;
+
+function revocarMiniaturasObjectUrls() {
+    miniaturasObjectUrls.forEach(url => URL.revokeObjectURL(url));
+    miniaturasObjectUrls = [];
+}
+
+function revocarMockupObjectUrl() {
+    if (mockupObjectUrl) {
+        URL.revokeObjectURL(mockupObjectUrl);
+        mockupObjectUrl = null;
+    }
+}
+
+window.addEventListener('beforeunload', () => {
+    revocarMiniaturasObjectUrls();
+    revocarMockupObjectUrl();
+});
 
 function inicializarDropzone() {
     const dropzone = document.getElementById('dropzone');
     const inputFotos = document.getElementById('input-fotos');
 
     if (!dropzone || !inputFotos) return;
+
+    dropzone.addEventListener('click', (e) => {
+        if (e.target === inputFotos) return;
+        inputFotos.click();
+    });
 
     ['dragenter', 'dragover'].forEach(evento => {
         dropzone.addEventListener(evento, (e) => {
@@ -235,26 +259,48 @@ window.eliminarFotoExistente = function(index) {
 function renderizarMiniaturas() {
     const contenedor = document.getElementById('contenedor-miniaturas');
     if (!contenedor) return;
-    contenedor.innerHTML = '';
+    revocarMiniaturasObjectUrls();
+    contenedor.replaceChildren();
 
     imagenesExistentes.forEach((url, idx) => {
         const div = document.createElement('div');
         div.className = 'miniatura-item';
-        div.innerHTML = `
-            <img src="${url}" alt="Foto existente" onerror="this.src='https://placehold.co/100x100?text=Error+URL'">
-            <button type="button" class="miniatura-eliminar" onclick="eliminarFotoExistente(${idx})">&times;</button>
-        `;
+
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = 'Foto existente';
+        img.addEventListener('error', () => {
+            img.src = 'https://placehold.co/100x100?text=Error+URL';
+        }, { once: true });
+
+        const btnEliminar = document.createElement('button');
+        btnEliminar.type = 'button';
+        btnEliminar.className = 'miniatura-eliminar';
+        btnEliminar.textContent = '×';
+        btnEliminar.addEventListener('click', () => eliminarFotoExistente(idx));
+
+        div.append(img, btnEliminar);
         contenedor.appendChild(div);
     });
 
     archivosParaSubir.forEach((file, idx) => {
         const previewUrl = URL.createObjectURL(file);
+        miniaturasObjectUrls.push(previewUrl);
+
         const div = document.createElement('div');
         div.className = 'miniatura-item';
-        div.innerHTML = `
-            <img src="${previewUrl}" alt="Previa local">
-            <button type="button" class="miniatura-eliminar" onclick="eliminarArchivo(${idx})">&times;</button>
-        `;
+
+        const img = document.createElement('img');
+        img.src = previewUrl;
+        img.alt = 'Previa local';
+
+        const btnEliminar = document.createElement('button');
+        btnEliminar.type = 'button';
+        btnEliminar.className = 'miniatura-eliminar';
+        btnEliminar.textContent = '×';
+        btnEliminar.addEventListener('click', () => eliminarArchivo(idx));
+
+        div.append(img, btnEliminar);
         contenedor.appendChild(div);
     });
 }
@@ -263,8 +309,11 @@ function sincronizarMockupConPrimeraFoto() {
     const mockupImg = document.getElementById('prev-imagen');
     if (!mockupImg) return;
 
+    revocarMockupObjectUrl();
+
     if (archivosParaSubir.length > 0) {
-        mockupImg.src = URL.createObjectURL(archivosParaSubir[0]);
+        mockupObjectUrl = URL.createObjectURL(archivosParaSubir[0]);
+        mockupImg.src = mockupObjectUrl;
     } else if (imagenesExistentes.length > 0) {
         mockupImg.src = imagenesExistentes[0];
     } else {
@@ -318,13 +367,15 @@ function actualizarVistaPreviaEnVivo() {
     const prevLlamativo = document.getElementById('prev-llamativo');
     if (prevLlamativo && inputLlamativo) {
         const tags = inputLlamativo.value.split(',').map(s => s.trim()).filter(Boolean);
-        if (tags.length > 0) {
-            prevLlamativo.innerHTML = tags
-                .map(t => `<span class="preview-tag-pill" style="background: rgba(99, 102, 241, 0.1); color: #4F46E5; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;">${t}</span>`)
-                .join(' ');
-        } else {
-            prevLlamativo.innerHTML = `<span class="preview-tag-pill" style="background: rgba(99, 102, 241, 0.1); color: #4F46E5; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;">Vista panorámica</span>`;
-        }
+        const etiquetas = tags.length > 0 ? tags : ['Vista panorámica'];
+        prevLlamativo.replaceChildren();
+        etiquetas.forEach(t => {
+            const span = document.createElement('span');
+            span.className = 'preview-tag-pill';
+            span.style.cssText = 'background: rgba(99, 102, 241, 0.1); color: #4F46E5; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;';
+            span.textContent = t;
+            prevLlamativo.appendChild(span);
+        });
     }
 
     // 6. Precio sugerido
@@ -367,21 +418,55 @@ async function cargarComercios() {
 function renderComercios() {
     const tbody = document.getElementById('tabla-comercios-body');
     if (!tbody) return;
-    tbody.innerHTML = '';
+    tbody.replaceChildren();
 
     comerciosCache.forEach(com => {
         const tr = document.createElement('tr');
         const estadoClase = com.estado === 'publicado' ? 'badge-admin' : 'badge-user';
-        tr.innerHTML = `
-            <td><div class="table-main-text">${com.nombre}</div></td>
-            <td>${com.categoria}</td>
-            <td><span class="badge ${estadoClase}">${com.estado}</span></td>
-            <td>
-                <button class="btn-secondary" style="margin-right: 5px;" onclick="editarComercio('${com.id}')">Editar</button>
-                <button class="btn-danger" onclick="eliminarComercio('${com.id}')">Eliminar</button>
-                ${com.estado !== 'publicado' ? `<button class="btn-secondary" style="margin-left: 5px;" onclick="publicarComercio('${com.id}')">Publicar</button>` : ''}
-            </td>
-        `;
+
+        const tdNombre = document.createElement('td');
+        const divNombre = document.createElement('div');
+        divNombre.className = 'table-main-text';
+        divNombre.textContent = com.nombre || '';
+        tdNombre.appendChild(divNombre);
+
+        const tdCategoria = document.createElement('td');
+        tdCategoria.textContent = com.categoria || '';
+
+        const tdEstado = document.createElement('td');
+        const badgeEstado = document.createElement('span');
+        badgeEstado.className = `badge ${estadoClase}`;
+        badgeEstado.textContent = com.estado || '';
+        tdEstado.appendChild(badgeEstado);
+
+        const tdAcciones = document.createElement('td');
+
+        const btnEditar = document.createElement('button');
+        btnEditar.type = 'button';
+        btnEditar.className = 'btn-secondary';
+        btnEditar.style.marginRight = '5px';
+        btnEditar.textContent = 'Editar';
+        btnEditar.addEventListener('click', () => editarComercio(com.id));
+
+        const btnEliminar = document.createElement('button');
+        btnEliminar.type = 'button';
+        btnEliminar.className = 'btn-danger';
+        btnEliminar.textContent = 'Eliminar';
+        btnEliminar.addEventListener('click', (e) => eliminarComercio(com.id, e.currentTarget));
+
+        tdAcciones.append(btnEditar, btnEliminar);
+
+        if (com.estado !== 'publicado') {
+            const btnPublicar = document.createElement('button');
+            btnPublicar.type = 'button';
+            btnPublicar.className = 'btn-secondary';
+            btnPublicar.style.marginLeft = '5px';
+            btnPublicar.textContent = 'Publicar';
+            btnPublicar.addEventListener('click', (e) => publicarComercio(com.id, e.currentTarget));
+            tdAcciones.appendChild(btnPublicar);
+        }
+
+        tr.append(tdNombre, tdCategoria, tdEstado, tdAcciones);
         tbody.appendChild(tr);
     });
 }
@@ -390,6 +475,12 @@ window.cancelarEdicionComercio = function() {
     document.getElementById('formAgregarNegocio').reset();
     document.getElementById('comercio-id').value = '';
     document.getElementById('solicitud-id').value = '';
+    const latInput = document.getElementById('latitud');
+    const lngInput = document.getElementById('longitud');
+    if (latInput) latInput.value = '';
+    if (lngInput) lngInput.value = '';
+    revocarMiniaturasObjectUrls();
+    revocarMockupObjectUrl();
     archivosParaSubir = [];
     imagenesExistentes = [];
     renderizarMiniaturas();
@@ -406,6 +497,7 @@ window.editarComercio = function(id) {
     cambiarVista('negocios');
 
     document.getElementById('comercio-id').value = com.id;
+    document.getElementById('solicitud-id').value = com.solicitudId || '';
     document.getElementById('nombre').value = com.nombre || '';
     document.getElementById('municipio').value = com.lugarId || '';
     document.getElementById('tipo').value = com.categoria || '';
@@ -414,15 +506,21 @@ window.editarComercio = function(id) {
     document.getElementById('telefono').value = com.telefono || '';
     document.getElementById('sitioWeb').value = com.sitioWeb || '';
     document.getElementById('horario').value = com.horario || '';
-    document.getElementById('precioDesde').value = com.precioDesde || '';
+    document.getElementById('precioDesde').value = com.precioDesde ?? '';
     document.getElementById('llamativo').value = (com.servicios || []).join(', ');
     document.getElementById('propietarioUid').value = com.propietarioUid || '';
     document.getElementById('plan').value = com.planId || '';
 
-    // Cargar coordenadas si existen
-    if (com.coordenadas) {
-        document.getElementById('latitud').value = com.coordenadas.latitud || '';
-        document.getElementById('longitud').value = com.coordenadas.longitud || '';
+    // Cargar coordenadas con fallback a campos planos y limpieza explícita si no existen
+    const latInput = document.getElementById('latitud');
+    const lngInput = document.getElementById('longitud');
+    const latValor = com.coordenadas?.latitud ?? com.latitud;
+    const lngValor = com.coordenadas?.longitud ?? com.longitud;
+    if (latInput) {
+        latInput.value = (latValor !== null && latValor !== undefined && latValor !== '') ? latValor : '';
+    }
+    if (lngInput) {
+        lngInput.value = (lngValor !== null && lngValor !== undefined && lngValor !== '') ? lngValor : '';
     }
 
     imagenesExistentes = Array.isArray(com.imagenUrls) ? [...com.imagenUrls] : [];
@@ -500,10 +598,16 @@ document.getElementById('formAgregarNegocio')?.addEventListener('submit', async 
         const latitud = parseFloat(document.getElementById('latitud').value);
         const longitud = parseFloat(document.getElementById('longitud').value);
         if (!isNaN(latitud) && !isNaN(longitud)) {
+            comercio.latitud = latitud;
+            comercio.longitud = longitud;
             comercio.coordenadas = {
                 latitud: latitud,
                 longitud: longitud
             };
+        } else {
+            delete comercio.latitud;
+            delete comercio.longitud;
+            delete comercio.coordenadas;
         }
 
         const solicitudId = document.getElementById('solicitud-id').value;
@@ -524,7 +628,6 @@ document.getElementById('formAgregarNegocio')?.addEventListener('submit', async 
         cancelarEdicionComercio();
         await cargarComercios();
         await cargarSolicitudes();
-        await actualizarBadgeSolicitudesPendientes();
 
         if (id) {
             await cambiarVista('registrados');
@@ -536,24 +639,31 @@ document.getElementById('formAgregarNegocio')?.addEventListener('submit', async 
         }
     } finally {
         btn.disabled = false;
-        btn.textContent = document.getElementById('comercio-id').value ? 'Guardar Cambios' : 'Guardar en Firebase';
+        btn.textContent = document.getElementById('comercio-id').value ? 'Guardar Cambios' : 'Guardar y Publicar';
     }
 });
 
-window.eliminarComercio = async function(id) {
+window.eliminarComercio = async function(id, boton = null) {
+    if (boton?.disabled) return;
     if (!confirm('¿Deseas eliminar este comercio?')) return;
+    if (boton) boton.disabled = true;
     try {
         await fetchAutenticado(`/api/comercios/${id}`, { method: 'DELETE' });
         await cargarComercios();
+        await cargarSolicitudes();
     } catch (e) {
         if (!e?.notificado) {
             alert('Error al eliminar comercio');
         }
+    } finally {
+        if (boton) boton.disabled = false;
     }
 };
 
-window.publicarComercio = async function(id) {
+window.publicarComercio = async function(id, boton = null) {
+    if (boton?.disabled) return;
     if (!confirm('¿Publicar este comercio para la aplicación móvil?')) return;
+    if (boton) boton.disabled = true;
     try {
         const respuesta = await fetchAutenticado(`/api/comercios/${id}/publicar`, { method: 'PUT' });
         if (!respuesta.ok) {
@@ -561,11 +671,12 @@ window.publicarComercio = async function(id) {
         }
         await cargarComercios();
         await cargarSolicitudes();
-        await actualizarBadgeSolicitudesPendientes();
     } catch (e) {
         if (!e?.notificado) {
             alert(e.message || 'Error al publicar comercio');
         }
+    } finally {
+        if (boton) boton.disabled = false;
     }
 };
 
@@ -618,7 +729,11 @@ function renderMunicipios() {
     const selectMunicipio = document.getElementById('municipio');
 
     if (selectMunicipio) {
-        selectMunicipio.innerHTML = '<option value="">Selecciona ubicación...</option>';
+        selectMunicipio.replaceChildren();
+        const optDefault = document.createElement('option');
+        optDefault.value = '';
+        optDefault.textContent = 'Selecciona ubicación...';
+        selectMunicipio.appendChild(optDefault);
         lugaresCache.forEach(lugar => {
             const option = document.createElement('option');
             option.value = lugar.id;
@@ -628,19 +743,44 @@ function renderMunicipios() {
     }
 
     if (!tbody) return;
-    tbody.innerHTML = '';
+    tbody.replaceChildren();
     lugaresCache.forEach(lugar => {
         const tr = document.createElement('tr');
-        tr.innerHTML = `
-            <td><div class="table-main-text">${lugar.nombre}</div><small style="color:var(--text-muted)">${lugar.ubicacionCorta || ''}</small></td>
-            <td>${lugar.categoria || 'TODOS'}</td>
-            <td>${lugar.calificacion ? lugar.calificacion.toFixed(1) : 'N/A'}</td>
-            <td>${lugar.clima || 'N/A'}</td>
-            <td>
-                <button class="btn-secondary" onclick="editarLugarCompleto('${lugar.id}')">Ver/Editar</button>
-                <button class="btn-danger" style="margin-left: 5px;" onclick="eliminarLugar('${lugar.id}')">Eliminar</button>
-            </td>
-        `;
+
+        const tdNombre = document.createElement('td');
+        const divNombre = document.createElement('div');
+        divNombre.className = 'table-main-text';
+        divNombre.textContent = lugar.nombre || '';
+        const smallUbi = document.createElement('small');
+        smallUbi.style.color = 'var(--text-muted)';
+        smallUbi.textContent = lugar.ubicacionCorta || '';
+        tdNombre.append(divNombre, smallUbi);
+
+        const tdCat = document.createElement('td');
+        tdCat.textContent = lugar.categoria || 'TODOS';
+
+        const tdCalif = document.createElement('td');
+        tdCalif.textContent = lugar.calificacion ? Number(lugar.calificacion).toFixed(1) : 'N/A';
+
+        const tdClima = document.createElement('td');
+        tdClima.textContent = lugar.clima || 'N/A';
+
+        const tdAcciones = document.createElement('td');
+        const btnEditar = document.createElement('button');
+        btnEditar.type = 'button';
+        btnEditar.className = 'btn-secondary';
+        btnEditar.textContent = 'Ver/Editar';
+        btnEditar.addEventListener('click', () => editarLugarCompleto(lugar.id));
+
+        const btnEliminar = document.createElement('button');
+        btnEliminar.type = 'button';
+        btnEliminar.className = 'btn-danger';
+        btnEliminar.style.marginLeft = '5px';
+        btnEliminar.textContent = 'Eliminar';
+        btnEliminar.addEventListener('click', (e) => eliminarLugar(lugar.id, e.currentTarget));
+
+        tdAcciones.append(btnEditar, btnEliminar);
+        tr.append(tdNombre, tdCat, tdCalif, tdClima, tdAcciones);
         tbody.appendChild(tr);
     });
 }
@@ -714,18 +854,26 @@ window.editarLugarCompleto = function(id) {
     document.getElementById('panel-form-lugar').classList.remove('vista-oculta');
 };
 
-window.eliminarLugar = async function(id) {
+window.eliminarLugar = async function(id, boton = null) {
+    if (boton?.disabled) return;
     if (!confirm('¿Deseas eliminar este municipio?')) return;
+    if (boton) boton.disabled = true;
     try {
         await fetchAutenticado(`/api/lugares/${id}`, { method: 'DELETE' });
         await cargarMunicipios();
     } catch (e) {
-        alert('Error al eliminar el municipio.');
+        if (!e?.notificado) {
+            alert('Error al eliminar el municipio.');
+        }
+    } finally {
+        if (boton) boton.disabled = false;
     }
 };
 
 window.agregarAtractivoFila = function(atractivo = null) {
     const container = document.getElementById('atractivos-container');
+    if (!container) return;
+
     const div = document.createElement('div');
     div.className = 'atractivo-row';
     div.style.marginBottom = '15px';
@@ -742,25 +890,70 @@ window.agregarAtractivoFila = function(atractivo = null) {
     const imagenUrl = atractivo?.imagenUrl || '';
     const colorHex = atractivo?.etiquetaColorHex || 4279986484;
 
-    div.innerHTML = `
-        <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
-            <strong style="color:var(--primary);">Atractivo</strong>
-            <button type="button" class="btn-danger" style="padding: 4px 8px; font-size: 11px;" onclick="this.parentElement.parentElement.remove()">Eliminar</button>
-        </div>
-        <input type="hidden" class="atr-id" value="${idValue}">
-        <input type="hidden" class="atr-color" value="${colorHex}">
-        <div class="form-row" style="margin-bottom: 10px;">
-            <div class="form-group flex-1"><label>Título</label><input type="text" class="atr-titulo" value="${titulo}" required></div>
-            <div class="form-group flex-1"><label>Etiqueta</label><input type="text" class="atr-etiqueta" value="${etiqueta}" required></div>
-            <div class="form-group flex-1"><label>Acción</label><input type="text" class="atr-accion" value="${accion}" required></div>
-        </div>
-        <div class="form-row" style="margin-bottom: 10px;">
-            <div class="form-group flex-2"><label>Descripción</label><input type="text" class="atr-descripcion" value="${descripcion}" required></div>
-        </div>
-        <div class="form-row" style="margin-bottom: 0;">
-            <div class="form-group flex-1"><label>URL de Imagen</label><input type="url" class="atr-imagen" value="${imagenUrl}"></div>
-        </div>
-    `;
+    const header = document.createElement('div');
+    header.style.cssText = 'display: flex; justify-content: space-between; margin-bottom: 10px;';
+
+    const strongTitulo = document.createElement('strong');
+    strongTitulo.style.color = 'var(--primary)';
+    strongTitulo.textContent = 'Atractivo';
+
+    const btnEliminar = document.createElement('button');
+    btnEliminar.type = 'button';
+    btnEliminar.className = 'btn-danger';
+    btnEliminar.style.cssText = 'padding: 4px 8px; font-size: 11px;';
+    btnEliminar.textContent = 'Eliminar';
+    btnEliminar.addEventListener('click', () => div.remove());
+
+    header.append(strongTitulo, btnEliminar);
+
+    const inputId = document.createElement('input');
+    inputId.type = 'hidden';
+    inputId.className = 'atr-id';
+    inputId.value = idValue;
+
+    const inputColor = document.createElement('input');
+    inputColor.type = 'hidden';
+    inputColor.className = 'atr-color';
+    inputColor.value = String(colorHex);
+
+    const crearCampo = (etiquetaTexto, claseInput, tipo, valor, requerido, claseGrupo = 'form-group flex-1') => {
+        const group = document.createElement('div');
+        group.className = claseGrupo;
+        const label = document.createElement('label');
+        label.textContent = etiquetaTexto;
+        const input = document.createElement('input');
+        input.type = tipo;
+        input.className = claseInput;
+        input.value = valor;
+        if (requerido) input.required = true;
+        group.append(label, input);
+        return group;
+    };
+
+    const row1 = document.createElement('div');
+    row1.className = 'form-row';
+    row1.style.marginBottom = '10px';
+    row1.append(
+        crearCampo('Título', 'atr-titulo', 'text', titulo, true),
+        crearCampo('Etiqueta', 'atr-etiqueta', 'text', etiqueta, true),
+        crearCampo('Acción', 'atr-accion', 'text', accion, true)
+    );
+
+    const row2 = document.createElement('div');
+    row2.className = 'form-row';
+    row2.style.marginBottom = '10px';
+    row2.append(
+        crearCampo('Descripción', 'atr-descripcion', 'text', descripcion, true, 'form-group flex-2')
+    );
+
+    const row3 = document.createElement('div');
+    row3.className = 'form-row';
+    row3.style.marginBottom = '0';
+    row3.append(
+        crearCampo('URL de Imagen', 'atr-imagen', 'url', imagenUrl, false)
+    );
+
+    div.append(header, inputId, inputColor, row1, row2, row3);
     container.appendChild(div);
 };
 
@@ -864,34 +1057,59 @@ function renderUsuarios() {
     const tbody = document.getElementById('tabla-usuarios-body');
     if (!tbody) return;
 
-    tbody.innerHTML = '';
+    tbody.replaceChildren();
     usuariosCache.forEach(usuario => {
         const tr = document.createElement('tr');
         const rolNormalizado = (usuario.rol || '').toLowerCase();
 
-        tr.innerHTML = `
-            <td><div class="table-main-text">${usuario.nombre || 'Sin nombre'}</div></td>
-            <td>${usuario.email}</td>
-            <td>
-                <select onchange="cambiarRolUsuario('${usuario.id}', this.value)" style="width: 120px; padding: 6px; border-radius: 6px; border: 1px solid var(--border-color);">
-                    <option value="admin" ${rolNormalizado === 'admin' ? 'selected' : ''}>Admin</option>
-                    <option value="cliente" ${rolNormalizado === 'cliente' ? 'selected' : ''}>Cliente</option>
-                    <option value="viajero" ${rolNormalizado === 'viajero' ? 'selected' : ''}>Viajero</option>
-                </select>
-            </td>
-            <td>
-                <button class="btn-danger" onclick="eliminarUsuarioPlataforma('${usuario.id}')">Dar de baja</button>
-            </td>
-        `;
+        const tdNombre = document.createElement('td');
+        const divNombre = document.createElement('div');
+        divNombre.className = 'table-main-text';
+        divNombre.textContent = usuario.nombre || 'Sin nombre';
+        tdNombre.appendChild(divNombre);
+
+        const tdEmail = document.createElement('td');
+        tdEmail.textContent = usuario.email || '';
+
+        const tdRol = document.createElement('td');
+        const selectRol = document.createElement('select');
+        selectRol.style.cssText = 'width: 120px; padding: 6px; border-radius: 6px; border: 1px solid var(--border-color);';
+
+        [
+            ['admin', 'Admin'],
+            ['cliente', 'Cliente'],
+            ['viajero', 'Viajero']
+        ].forEach(([valor, texto]) => {
+            const opt = document.createElement('option');
+            opt.value = valor;
+            opt.textContent = texto;
+            opt.selected = rolNormalizado === valor;
+            selectRol.appendChild(opt);
+        });
+
+        selectRol.addEventListener('change', (e) => cambiarRolUsuario(usuario.id, e.target.value, e.target));
+        tdRol.appendChild(selectRol);
+
+        const tdAcciones = document.createElement('td');
+        const btnBaja = document.createElement('button');
+        btnBaja.type = 'button';
+        btnBaja.className = 'btn-danger';
+        btnBaja.textContent = 'Dar de baja';
+        btnBaja.addEventListener('click', (e) => eliminarUsuarioPlataforma(usuario.id, e.currentTarget));
+        tdAcciones.appendChild(btnBaja);
+
+        tr.append(tdNombre, tdEmail, tdRol, tdAcciones);
         tbody.appendChild(tr);
     });
 }
 
-window.cambiarRolUsuario = async function(id, nuevoRol) {
+window.cambiarRolUsuario = async function(id, nuevoRol, selectEl = null) {
+    if (selectEl?.disabled) return;
     if (!confirm(`¿Deseas cambiar el rol a ${nuevoRol}?`)) {
         await cargarUsuarios();
         return;
     }
+    if (selectEl) selectEl.disabled = true;
     try {
         await fetchAutenticado(`/api/usuarios/${id}/rol`, {
             method: 'PUT',
@@ -905,11 +1123,15 @@ window.cambiarRolUsuario = async function(id, nuevoRol) {
             alert(error.message || 'Error al modificar el rol del usuario.');
         }
         await cargarUsuarios();
+    } finally {
+        if (selectEl) selectEl.disabled = false;
     }
 };
 
-window.eliminarUsuarioPlataforma = async function(id) {
+window.eliminarUsuarioPlataforma = async function(id, boton = null) {
+    if (boton?.disabled) return;
     if (!confirm('¿Deseas dar de baja a este usuario permanentemente?')) return;
+    if (boton) boton.disabled = true;
     try {
         await fetchAutenticado(`/api/usuarios/${id}`, { method: 'DELETE' });
         alert('Usuario eliminado correctamente.');
@@ -919,6 +1141,8 @@ window.eliminarUsuarioPlataforma = async function(id) {
         if (!error?.notificado) {
             alert(error.message || 'Error al eliminar el usuario.');
         }
+    } finally {
+        if (boton) boton.disabled = false;
     }
 };
 
@@ -927,20 +1151,33 @@ window.eliminarUsuarioPlataforma = async function(id) {
 // 7. SOLICITUDES DE REGISTRO DE COMERCIOS
 // ==========================================
 let solicitudesCache = [];
+let solicitudesCargadas = false;
 let estadoFiltroActivo = 'TODAS';
 
 async function cargarSolicitudes() {
     const tbody = document.getElementById('tbody-solicitudes');
-    if (!tbody) return;
 
     try {
         const res = await fetchAutenticado('/api/solicitudes/admin/todas');
         solicitudesCache = await res.json();
+        solicitudesCargadas = true;
         actualizarKpis();
-        aplicarFiltrosYRenderizar();
+        actualizarBadgeSolicitudesPendientes();
+        if (tbody) {
+            aplicarFiltrosYRenderizar();
+        }
     } catch (err) {
         console.error("Error al cargar solicitudes:", err);
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:30px; color:#FF5A78;">Error al consultar las solicitudes.</td></tr>';
+        if (tbody) {
+            tbody.replaceChildren();
+            const trErr = document.createElement('tr');
+            const tdErr = document.createElement('td');
+            tdErr.colSpan = 7;
+            tdErr.style.cssText = 'text-align:center; padding:30px; color:#FF5A78;';
+            tdErr.textContent = 'Error al consultar las solicitudes.';
+            trErr.appendChild(tdErr);
+            tbody.appendChild(trErr);
+        }
     }
 }
 
@@ -986,15 +1223,16 @@ function aplicarFiltrosYRenderizar() {
 function renderizarTablaSolicitudes(lista) {
     const tbody = document.getElementById('tbody-solicitudes');
     if (!tbody) return;
-    tbody.innerHTML = '';
+    tbody.replaceChildren();
 
     if (!lista || lista.length === 0) {
-        tbody.innerHTML = `
-            <tr>
-                <td colspan="7" style="text-align: center; padding: 40px; color: #94A3B8;">
-                    No se encontraron solicitudes con los filtros aplicados.
-                </td>
-            </tr>`;
+        const trVacio = document.createElement('tr');
+        const tdVacio = document.createElement('td');
+        tdVacio.colSpan = 7;
+        tdVacio.style.cssText = 'text-align: center; padding: 40px; color: #94A3B8;';
+        tdVacio.textContent = 'No se encontraron solicitudes con los filtros aplicados.';
+        trVacio.appendChild(tdVacio);
+        tbody.appendChild(trVacio);
         return;
     }
 
@@ -1023,58 +1261,111 @@ function renderizarTablaSolicitudes(lista) {
             'COMERCIO_REGISTRADO_Y_PUBLICADO'
         ].includes(estado);
 
-        tr.innerHTML = `
-            <td>
-                <div class="biz-cell">
-                    <div class="biz-avatar">${inicial}</div>
-                    <div class="biz-info">
-                        <strong>${s.nombreNegocio || 'Sin Nombre'}</strong>
-                        <span class="biz-tag">${s.categoria || 'Comercio'}</span>
-                    </div>
-                </div>
-            </td>
-            <td></td>
-            <td>
-                <div class="contact-cell">
-                    <strong>${s.nombreCompleto || 'Propietario'}</strong>
-                    <a href="https://wa.me/503${telefonoLimpio}" target="_blank" class="btn-whatsapp-pill" title="Escribir por WhatsApp">
-                        💬 +503 ${s.telefono || ''}
-                    </a>
-                </div>
-            </td>
-            <td>
-                <strong style="color:#0F172A; font-size:13px;">${s.municipio || 'Ruta de las Flores'}</strong><br>
-                <small style="color:#64748B;">${s.direccion || 'Sin dirección'}</small>
-            </td>
-            <td><span class="solicitud-fecha" style="color:#64748B; font-size:12px;"></span></td>
-            <td>
-                <span class="status-pill ${statusClass}">
-                    <span class="status-dot"></span>
-                    ${etiquetaEstado}
-                </span>
-            </td>
-            <td>
-                <div class="actions-cell">
-                    <button class="btn-action-icon btn-ver-pro" onclick="abrirDetalleSolicitud('${s.id}')" title="Ver detalles completos">
-                        👁️
-                    </button>
-                    ${!estadoFinalizado && estado !== 'APROBADO' ? `
-                    <button class="btn-action-icon btn-validar-pro" onclick="cambiarEstadoSolicitud('${s.id}', 'APROBADO')" title="Aprobar establecimiento">
-                        ✓ Validar
-                    </button>` : ''}
-                    ${!estadoFinalizado && estado !== 'RECHAZADO' ? `
-                    <button class="btn-action-icon btn-rechazar-pro" onclick="cambiarEstadoSolicitud('${s.id}', 'RECHAZADO')" title="Descartar solicitud">
-                        ✕
-                    </button>` : ''}
-                </div>
-            </td>
-        `;
-        const planCell = tr.children[1];
+        // Col 1: Establecimiento
+        const tdEst = document.createElement('td');
+        const bizCell = document.createElement('div');
+        bizCell.className = 'biz-cell';
+        const bizAvatar = document.createElement('div');
+        bizAvatar.className = 'biz-avatar';
+        bizAvatar.textContent = inicial;
+        const bizInfo = document.createElement('div');
+        bizInfo.className = 'biz-info';
+        const strongNegocio = document.createElement('strong');
+        strongNegocio.textContent = s.nombreNegocio || 'Sin Nombre';
+        const spanCat = document.createElement('span');
+        spanCat.className = 'biz-tag';
+        spanCat.textContent = s.categoria || 'Comercio';
+        bizInfo.append(strongNegocio, spanCat);
+        bizCell.append(bizAvatar, bizInfo);
+        tdEst.appendChild(bizCell);
+
+        // Col 2: Plan solicitado
+        const tdPlan = document.createElement('td');
         const planBadge = document.createElement('span');
         planBadge.className = 'biz-tag';
         planBadge.textContent = obtenerPlanNombre(s);
-        planCell.appendChild(planBadge);
-        tr.querySelector('.solicitud-fecha').textContent = formatearFechaSolicitud(s.fechaRegistro);
+        tdPlan.appendChild(planBadge);
+
+        // Col 3: Propietario / Contacto
+        const tdContacto = document.createElement('td');
+        const contactCell = document.createElement('div');
+        contactCell.className = 'contact-cell';
+        const strongProp = document.createElement('strong');
+        strongProp.textContent = s.nombreCompleto || 'Propietario';
+        const linkWa = document.createElement('a');
+        linkWa.href = `https://wa.me/503${telefonoLimpio}`;
+        linkWa.target = '_blank';
+        linkWa.rel = 'noopener noreferrer';
+        linkWa.className = 'btn-whatsapp-pill';
+        linkWa.title = 'Escribir por WhatsApp';
+        linkWa.textContent = `💬 +503 ${s.telefono || ''}`;
+        contactCell.append(strongProp, linkWa);
+        tdContacto.appendChild(contactCell);
+
+        // Col 4: Ubicación
+        const tdUbicacion = document.createElement('td');
+        const strongMuni = document.createElement('strong');
+        strongMuni.style.cssText = 'color:#0F172A; font-size:13px;';
+        strongMuni.textContent = s.municipio || 'Ruta de las Flores';
+        const br = document.createElement('br');
+        const smallDir = document.createElement('small');
+        smallDir.style.color = '#64748B';
+        smallDir.textContent = s.direccion || 'Sin dirección';
+        tdUbicacion.append(strongMuni, br, smallDir);
+
+        // Col 5: Registro
+        const tdFecha = document.createElement('td');
+        const spanFecha = document.createElement('span');
+        spanFecha.className = 'solicitud-fecha';
+        spanFecha.style.cssText = 'color:#64748B; font-size:12px;';
+        spanFecha.textContent = formatearFechaSolicitud(s.fechaRegistro);
+        tdFecha.appendChild(spanFecha);
+
+        // Col 6: Estado
+        const tdEstado = document.createElement('td');
+        const statusPill = document.createElement('span');
+        statusPill.className = `status-pill ${statusClass}`;
+        const statusDot = document.createElement('span');
+        statusDot.className = 'status-dot';
+        statusPill.append(statusDot, document.createTextNode(' ' + etiquetaEstado));
+        tdEstado.appendChild(statusPill);
+
+        // Col 7: Acciones
+        const tdAcciones = document.createElement('td');
+        const actionsCell = document.createElement('div');
+        actionsCell.className = 'actions-cell';
+
+        const btnVer = document.createElement('button');
+        btnVer.type = 'button';
+        btnVer.className = 'btn-action-icon btn-ver-pro';
+        btnVer.title = 'Ver detalles completos';
+        btnVer.textContent = '👁️';
+        btnVer.addEventListener('click', () => abrirDetalleSolicitud(s.id));
+        actionsCell.appendChild(btnVer);
+
+        if (!estadoFinalizado && estado !== 'APROBADO') {
+            const btnValidar = document.createElement('button');
+            btnValidar.type = 'button';
+            btnValidar.className = 'btn-action-icon btn-validar-pro';
+            btnValidar.title = 'Aprobar establecimiento';
+            btnValidar.textContent = '✓ Validar';
+            btnValidar.addEventListener('click', (e) => cambiarEstadoSolicitud(s.id, 'APROBADO', e.currentTarget));
+            actionsCell.appendChild(btnValidar);
+        }
+
+        if (!estadoFinalizado && estado !== 'RECHAZADO') {
+            const btnRechazar = document.createElement('button');
+            btnRechazar.type = 'button';
+            btnRechazar.className = 'btn-action-icon btn-rechazar-pro';
+            btnRechazar.title = 'Descartar solicitud';
+            btnRechazar.textContent = '✕';
+            btnRechazar.addEventListener('click', (e) => cambiarEstadoSolicitud(s.id, 'RECHAZADO', e.currentTarget));
+            actionsCell.appendChild(btnRechazar);
+        }
+
+        tdAcciones.appendChild(actionsCell);
+
+        tr.append(tdEst, tdPlan, tdContacto, tdUbicacion, tdFecha, tdEstado, tdAcciones);
         tbody.appendChild(tr);
     });
 }
@@ -1155,10 +1446,16 @@ window.abrirDetalleSolicitud = function(id) {
     document.getElementById('modal-det-descripcion').textContent = s.descripcion || 'Sin descripción adicional.';
 
     const telLimpio = (s.telefono || '').replace(/\D/g, '');
-    document.getElementById('modal-det-whatsapp-wrapper').innerHTML = `
-        <a href="https://wa.me/503${telLimpio}" target="_blank" class="btn-whatsapp-pill" style="font-size:13px; padding:6px 14px;">
-            💬 Chatear con +503 ${s.telefono}
-        </a>`;
+    const whatsappWrapper = document.getElementById('modal-det-whatsapp-wrapper');
+    whatsappWrapper.replaceChildren();
+    const linkWhatsapp = document.createElement('a');
+    linkWhatsapp.href = `https://wa.me/503${telLimpio}`;
+    linkWhatsapp.target = '_blank';
+    linkWhatsapp.rel = 'noopener noreferrer';
+    linkWhatsapp.className = 'btn-whatsapp-pill';
+    linkWhatsapp.style.cssText = 'font-size:13px; padding:6px 14px;';
+    linkWhatsapp.textContent = `💬 Chatear con +503 ${s.telefono || ''}`;
+    whatsappWrapper.appendChild(linkWhatsapp);
 
     const contenedorAcciones = document.getElementById('modal-det-acciones');
     const estadoFinalizado = [
@@ -1177,13 +1474,13 @@ window.abrirDetalleSolicitud = function(id) {
         botonRechazar.type = 'button';
         botonRechazar.className = 'btn-danger';
         botonRechazar.textContent = 'Rechazar';
-        botonRechazar.addEventListener('click', () => cambiarEstadoSolicitud(s.id, 'RECHAZADO'));
+        botonRechazar.addEventListener('click', (e) => cambiarEstadoSolicitud(s.id, 'RECHAZADO', e.currentTarget));
         const botonAprobar = document.createElement('button');
         botonAprobar.type = 'button';
         botonAprobar.className = 'btn-primary';
         botonAprobar.style.cssText = 'background:#00D166; color:#000;';
         botonAprobar.textContent = '✓ Validar y Aprobar';
-        botonAprobar.addEventListener('click', () => cambiarEstadoSolicitud(s.id, 'APROBADO'));
+        botonAprobar.addEventListener('click', (e) => cambiarEstadoSolicitud(s.id, 'APROBADO', e.currentTarget));
         contenedorAcciones.append(botonRechazar, botonAprobar);
     }
 
@@ -1194,7 +1491,8 @@ window.cerrarDetalleSolicitud = function() {
     document.getElementById('modal-detalle-solicitud').classList.remove('active');
 };
 
-window.cambiarEstadoSolicitud = async function(id, nuevoEstado) {
+window.cambiarEstadoSolicitud = async function(id, nuevoEstado, boton = null) {
+    if (boton?.disabled) return;
     let url = `/api/solicitudes/admin/${encodeURIComponent(id)}/estado?estado=${encodeURIComponent(nuevoEstado)}`;
 
     if (nuevoEstado === 'RECHAZADO') {
@@ -1211,6 +1509,7 @@ window.cambiarEstadoSolicitud = async function(id, nuevoEstado) {
         if (!confirm(`¿Estás seguro de marcar esta solicitud como ${nuevoEstado}?`)) return;
     }
 
+    if (boton) boton.disabled = true;
     try {
         const respuesta = await fetchAutenticado(url, {
             method: 'PATCH'
@@ -1219,10 +1518,13 @@ window.cambiarEstadoSolicitud = async function(id, nuevoEstado) {
             throw new Error(await respuesta.text() || 'No se pudo actualizar el estado.');
         }
         await cargarSolicitudes();
-        await actualizarBadgeSolicitudesPendientes();
         cerrarDetalleSolicitud();
     } catch (e) {
-        alert(e.message || 'No se pudo actualizar el estado de la solicitud.');
+        if (!e?.notificado) {
+            alert(e.message || 'No se pudo actualizar el estado de la solicitud.');
+        }
+    } finally {
+        if (boton) boton.disabled = false;
     }
 };
 
@@ -1245,9 +1547,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (negociosGroup) {
         negociosGroup.classList.add('open');
     }
-
-    // Cargar contador de solicitudes aprobadas pendientes
-    actualizarBadgeSolicitudesPendientes();
 });
 
 // ==========================================
@@ -1255,71 +1554,129 @@ document.addEventListener('DOMContentLoaded', () => {
 // ==========================================
 let solicitudesAprobadasCache = [];
 
-async function actualizarBadgeSolicitudesPendientes() {
-    try {
-        const res = await fetchAutenticado('/api/solicitudes/admin/todas');
-        const todas = await res.json();
-        const aprobadas = todas.filter(s => s.estado === 'APROBADO');
-        solicitudesAprobadasCache = aprobadas;
+function actualizarBadgeSolicitudesPendientes() {
+    const aprobadas = solicitudesCache.filter(s => s.estado === 'APROBADO');
+    solicitudesAprobadasCache = aprobadas;
 
-        const badge = document.getElementById('badge-solicitudes-pendientes');
-        if (badge) {
-            if (aprobadas.length > 0) {
-                badge.textContent = aprobadas.length;
-                badge.style.display = 'inline-block';
-            } else {
-                badge.style.display = 'none';
-            }
+    const badge = document.getElementById('badge-solicitudes-pendientes');
+    if (badge) {
+        if (aprobadas.length > 0) {
+            badge.textContent = aprobadas.length;
+            badge.style.display = 'inline-block';
+        } else {
+            badge.style.display = 'none';
         }
-    } catch (e) {
-        console.error('Error al cargar solicitudes aprobadas:', e);
     }
 }
 
 window.abrirModalSolicitudesAprobadas = async function() {
-    await actualizarBadgeSolicitudesPendientes();
+    if (!solicitudesCargadas) {
+        await cargarSolicitudes();
+    } else {
+        actualizarBadgeSolicitudesPendientes();
+    }
 
     const modal = document.getElementById('modal-solicitudes-aprobadas');
     const lista = document.getElementById('lista-solicitudes-aprobadas');
 
     if (!modal || !lista) return;
 
+    lista.replaceChildren();
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
     if (solicitudesAprobadasCache.length === 0) {
-        lista.innerHTML = `
-            <div style="text-align: center; padding: 40px 20px; color: #64748B;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 16px;">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <line x1="12" y1="8" x2="12" y2="12"></line>
-                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                </svg>
-                <p style="margin: 0; font-size: 14px;">No hay solicitudes aprobadas pendientes de procesar.</p>
-            </div>
-        `;
+        const emptyBox = document.createElement('div');
+        emptyBox.style.cssText = 'text-align: center; padding: 40px 20px; color: #64748B;';
+
+        const svg = document.createElementNS(SVG_NS, 'svg');
+        svg.setAttribute('width', '48');
+        svg.setAttribute('height', '48');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', '#94A3B8');
+        svg.setAttribute('stroke-width', '1.5');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.style.marginBottom = '16px';
+
+        const circle = document.createElementNS(SVG_NS, 'circle');
+        circle.setAttribute('cx', '12');
+        circle.setAttribute('cy', '12');
+        circle.setAttribute('r', '10');
+        const line1 = document.createElementNS(SVG_NS, 'line');
+        line1.setAttribute('x1', '12');
+        line1.setAttribute('y1', '8');
+        line1.setAttribute('x2', '12');
+        line1.setAttribute('y2', '12');
+        const line2 = document.createElementNS(SVG_NS, 'line');
+        line2.setAttribute('x1', '12');
+        line2.setAttribute('y1', '16');
+        line2.setAttribute('x2', '12.01');
+        line2.setAttribute('y2', '16');
+        svg.append(circle, line1, line2);
+
+        const pVacio = document.createElement('p');
+        pVacio.style.cssText = 'margin: 0; font-size: 14px;';
+        pVacio.textContent = 'No hay solicitudes aprobadas pendientes de procesar.';
+
+        emptyBox.append(svg, pVacio);
+        lista.appendChild(emptyBox);
     } else {
-        lista.innerHTML = solicitudesAprobadasCache.map(s => `
-            <div class="solicitud-item-card" onclick="cargarSolicitudEnFormulario('${s.id}')" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 16px; cursor: pointer; transition: all 0.2s; display: flex; gap: 12px; align-items: flex-start;">
-                <div style="width: 48px; height: 48px; background: linear-gradient(135deg, #4F46E5, #7C3AED); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; font-size: 18px; flex-shrink: 0;">
-                    ${(s.nombreNegocio || 'N').charAt(0).toUpperCase()}
-                </div>
-                <div style="flex: 1; min-width: 0;">
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px;">
-                        <h4 style="margin: 0; font-size: 14px; font-weight: 700; color: #0F172A;">${s.nombreNegocio || 'Sin Nombre'}</h4>
-                        <span style="background: #00D166; color: #000; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 6px; margin-left: 8px; flex-shrink: 0;">APROBADO</span>
-                    </div>
-                    <p style="margin: 4px 0 0; font-size: 12px; color: #64748B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                        📍 ${s.municipio || 'Sin municipio'} · ${s.categoria || 'Sin categoría'}
-                    </p>
-                    <p style="margin: 4px 0 0; font-size: 11px; color: #94A3B8;">
-                        📋 Plan: ${s.planNombre || s.planId || 'Sin plan'} · 👤 ${s.nombreCompleto || 'Sin propietario'}
-                    </p>
-                </div>
-                <div style="color: #4F46E5; display: flex; align-items: center;">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="9 18 15 12 9 6"></polyline>
-                    </svg>
-                </div>
-            </div>
-        `).join('');
+        solicitudesAprobadasCache.forEach(s => {
+            const card = document.createElement('div');
+            card.className = 'solicitud-item-card';
+            card.style.cssText = 'background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 16px; cursor: pointer; transition: all 0.2s; display: flex; gap: 12px; align-items: flex-start;';
+            card.addEventListener('click', () => cargarSolicitudEnFormulario(s.id));
+
+            const avatar = document.createElement('div');
+            avatar.style.cssText = 'width: 48px; height: 48px; background: linear-gradient(135deg, #4F46E5, #7C3AED); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; font-size: 18px; flex-shrink: 0;';
+            avatar.textContent = (s.nombreNegocio || 'N').charAt(0).toUpperCase();
+
+            const body = document.createElement('div');
+            body.style.cssText = 'flex: 1; min-width: 0;';
+
+            const titleRow = document.createElement('div');
+            titleRow.style.cssText = 'display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px;';
+
+            const h4 = document.createElement('h4');
+            h4.style.cssText = 'margin: 0; font-size: 14px; font-weight: 700; color: #0F172A;';
+            h4.textContent = s.nombreNegocio || 'Sin Nombre';
+
+            const badgeAprobado = document.createElement('span');
+            badgeAprobado.style.cssText = 'background: #00D166; color: #000; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 6px; margin-left: 8px; flex-shrink: 0;';
+            badgeAprobado.textContent = 'APROBADO';
+
+            titleRow.append(h4, badgeAprobado);
+
+            const pUbi = document.createElement('p');
+            pUbi.style.cssText = 'margin: 4px 0 0; font-size: 12px; color: #64748B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
+            pUbi.textContent = `📍 ${s.municipio || 'Sin municipio'} · ${s.categoria || 'Sin categoría'}`;
+
+            const pMeta = document.createElement('p');
+            pMeta.style.cssText = 'margin: 4px 0 0; font-size: 11px; color: #94A3B8;';
+            pMeta.textContent = `📋 Plan: ${obtenerPlanNombre(s)} · 👤 ${s.nombreCompleto || 'Sin propietario'}`;
+
+            body.append(titleRow, pUbi, pMeta);
+
+            const arrowWrap = document.createElement('div');
+            arrowWrap.style.cssText = 'color: #4F46E5; display: flex; align-items: center;';
+            const svgArrow = document.createElementNS(SVG_NS, 'svg');
+            svgArrow.setAttribute('width', '20');
+            svgArrow.setAttribute('height', '20');
+            svgArrow.setAttribute('viewBox', '0 0 24 24');
+            svgArrow.setAttribute('fill', 'none');
+            svgArrow.setAttribute('stroke', 'currentColor');
+            svgArrow.setAttribute('stroke-width', '2');
+            svgArrow.setAttribute('stroke-linecap', 'round');
+            svgArrow.setAttribute('stroke-linejoin', 'round');
+            const poly = document.createElementNS(SVG_NS, 'polyline');
+            poly.setAttribute('points', '9 18 15 12 9 6');
+            svgArrow.appendChild(poly);
+            arrowWrap.appendChild(svgArrow);
+
+            card.append(avatar, body, arrowWrap);
+            lista.appendChild(card);
+        });
     }
 
     modal.classList.add('active');
@@ -1360,7 +1717,7 @@ window.cargarSolicitudEnFormulario = async function(solicitudId) {
         'hostal_hotel': 'Hostal / Hotel / Cabañas',
         'hotel_cabanas': 'Hostal / Hotel / Cabañas',
         'atractivo_natural': 'Atractivo Natural / Cascada',
-        'artesanias': 'Artesanías / Souvenirs',
+        'artesanias_souvenirs': 'Artesanías / Souvenirs',
         'tours_aventura': 'Tours / Aventura'
     };
 
@@ -1421,10 +1778,16 @@ window.cargarSolicitudEnFormulario = async function(solicitudId) {
     document.getElementById('propietarioUid').value = solicitud.propietarioUid || '';
     document.getElementById('solicitud-id').value = solicitud.id || '';
 
-    // Cargar coordenadas desde la solicitud♠
-    if (solicitud.coordenadas) {
-        document.getElementById('latitud').value = solicitud.coordenadas.latitud || '';
-        document.getElementById('longitud').value = solicitud.coordenadas.longitud || '';
+    // Cargar coordenadas desde la solicitud con fallback y limpieza explícita
+    const latInput = document.getElementById('latitud');
+    const lngInput = document.getElementById('longitud');
+    const latSol = solicitud.coordenadas?.latitud ?? solicitud.latitud;
+    const lngSol = solicitud.coordenadas?.longitud ?? solicitud.longitud;
+    if (latInput) {
+        latInput.value = (latSol !== null && latSol !== undefined && latSol !== '') ? latSol : '';
+    }
+    if (lngInput) {
+        lngInput.value = (lngSol !== null && lngSol !== undefined && lngSol !== '') ? lngSol : '';
     }
 
     // Asignar plan
