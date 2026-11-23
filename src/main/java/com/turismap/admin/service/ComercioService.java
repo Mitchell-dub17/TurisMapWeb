@@ -28,6 +28,7 @@ import java.util.stream.Collectors;
 public class ComercioService {
 
     private final FirestoreRepository firestoreRepository;
+    private final NotificacionService notificacionService;
     private static final String COLLECTION = "comercios";
     private static final String SOLICITUDES_COLLECTION = "solicitudes_comercio";
 
@@ -71,6 +72,7 @@ public class ComercioService {
                     String comercioIdExistente = solicitud.getString("comercioId");
                     String propietarioUid = solicitud.getString("propietarioUid");
                     String planId = solicitud.getString("planId");
+                    String nombreSolicitud = solicitud.getString("nombreNegocio");
                     if (propietarioUid == null || propietarioUid.isBlank()
                             || planId == null || planId.isBlank()
                             || "null".equalsIgnoreCase(planId)
@@ -113,13 +115,28 @@ public class ComercioService {
                             throw new IllegalStateException(
                                     "La solicitud ya figura registrada, pero el comercio vinculado no existe.");
                         }
+                        String estadoComercioExistente = comercioExistente.getString("estado");
                         transaction.update(solicitudRef, Map.of(
-                                "estado", estadoSolicitud(comercioExistente.getString("estado")),
+                                "estado", estadoSolicitud(estadoComercioExistente),
                                 "comercioId", comercioExistente.getId()
                         ));
                         Comercio resultado = mapearComercio(comercioExistente);
                         if (resultado != null) {
                             resultado.setId(comercioExistente.getId());
+                        }
+                        if ("publicado".equalsIgnoreCase(estadoComercioExistente)
+                                && !"COMERCIO_REGISTRADO_Y_PUBLICADO".equalsIgnoreCase(estado)) {
+                            notificacionService.notificarComercioPublicado(
+                                    transaction,
+                                    propietarioUid,
+                                    solicitudId,
+                                    comercioExistente.getId(),
+                                    resolverNombreNegocio(
+                                            resultado != null ? resultado.getNombre() : null,
+                                            nombreSolicitud,
+                                            comercio.getNombre()
+                                    )
+                            );
                         }
                         return resultado;
                     }
@@ -166,6 +183,20 @@ public class ComercioService {
                             resultado.setSolicitudId(solicitudId);
                             resultado.setPlanId(planId);
                         }
+                        if ("publicado".equalsIgnoreCase(estadoExistente)
+                                && !"COMERCIO_REGISTRADO_Y_PUBLICADO".equalsIgnoreCase(estado)) {
+                            notificacionService.notificarComercioPublicado(
+                                    transaction,
+                                    propietarioUid,
+                                    solicitudId,
+                                    existente.getId(),
+                                    resolverNombreNegocio(
+                                            resultado != null ? resultado.getNombre() : null,
+                                            nombreSolicitud,
+                                            comercio.getNombre()
+                                    )
+                            );
+                        }
                         return resultado;
                     }
                     if ("COMERCIO_REGISTRADO".equalsIgnoreCase(estado)
@@ -181,6 +212,15 @@ public class ComercioService {
                             "estado", estadoSolicitud(comercio.getEstado()),
                             "comercioId", comercio.getId()
                     ));
+                    if ("publicado".equalsIgnoreCase(comercio.getEstado())) {
+                        notificacionService.notificarComercioPublicado(
+                                transaction,
+                                propietarioUid,
+                                solicitudId,
+                                comercio.getId(),
+                                resolverNombreNegocio(comercio.getNombre(), nombreSolicitud)
+                        );
+                    }
                     return comercio;
                 }).get();
             } catch (Exception e) {
@@ -204,6 +244,18 @@ public class ComercioService {
         return "publicado".equalsIgnoreCase(estadoComercio)
                 ? "COMERCIO_REGISTRADO_Y_PUBLICADO"
                 : "COMERCIO_REGISTRADO";
+    }
+
+    private String resolverNombreNegocio(String... candidatos) {
+        if (candidatos == null) {
+            return "";
+        }
+        for (String candidato : candidatos) {
+            if (candidato != null && !candidato.isBlank()) {
+                return candidato.trim();
+            }
+        }
+        return "";
     }
 
     private void prepararComercio(Comercio comercio) {
@@ -292,6 +344,8 @@ public class ComercioService {
                     if (comercio == null) {
                         throw new IllegalStateException("No se pudieron leer los datos del comercio.");
                     }
+                    String estadoAnterior = comercio.getEstado();
+                    boolean yaEstabaPublicado = "publicado".equalsIgnoreCase(estadoAnterior);
                     comercio.setId(documento.getId());
                     comercio.setEstado("publicado");
                     comercio.setActualizadoEn(Timestamp.now());
@@ -320,6 +374,34 @@ public class ComercioService {
                                 "estado", "COMERCIO_REGISTRADO_Y_PUBLICADO",
                                 "comercioId", documento.getId()
                         ));
+                    }
+                    if (!yaEstabaPublicado) {
+                        String propietarioUidNotificacion = comercio.getPropietarioUid();
+                        if ((propietarioUidNotificacion == null || propietarioUidNotificacion.isBlank())
+                                && !solicitudesVinculadas.isEmpty()) {
+                            propietarioUidNotificacion = solicitudesVinculadas.get(0).getString("propietarioUid");
+                        }
+                        String solicitudIdNotificacion = solicitudId;
+                        if ((solicitudIdNotificacion == null || solicitudIdNotificacion.isBlank())
+                                && !solicitudesVinculadas.isEmpty()) {
+                            solicitudIdNotificacion = solicitudesVinculadas.get(0).getId();
+                        }
+                        if (solicitudIdNotificacion == null || solicitudIdNotificacion.isBlank()) {
+                            solicitudIdNotificacion = documento.getId();
+                        }
+                        String nombreComercio = resolverNombreNegocio(
+                                comercio.getNombre(),
+                                solicitudesVinculadas.isEmpty()
+                                        ? null
+                                        : solicitudesVinculadas.get(0).getString("nombreNegocio")
+                        );
+                        notificacionService.notificarComercioPublicado(
+                                transaction,
+                                propietarioUidNotificacion,
+                                solicitudIdNotificacion,
+                                documento.getId(),
+                                nombreComercio
+                        );
                     }
                     if (solicitudesVinculadas.isEmpty()) {
                         log.info("Comercio {} publicado sin solicitud vinculada; no se actualizó ninguna solicitud", id);

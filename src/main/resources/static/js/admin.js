@@ -1147,10 +1147,24 @@ window.cerrarDetalleSolicitud = function() {
 };
 
 window.cambiarEstadoSolicitud = async function(id, nuevoEstado) {
-    if (!confirm(`¿Estás seguro de marcar esta solicitud como ${nuevoEstado}?`)) return;
+    let url = `/api/solicitudes/admin/${encodeURIComponent(id)}/estado?estado=${encodeURIComponent(nuevoEstado)}`;
+
+    if (nuevoEstado === 'RECHAZADO') {
+        const entradaMotivo = prompt(
+            'Motivo de rechazo (opcional). Pulsa Aceptar para rechazar la solicitud o Cancelar para abortar:',
+            ''
+        );
+        if (entradaMotivo === null) return;
+        const motivo = entradaMotivo.trim();
+        if (motivo) {
+            url += `&motivo=${encodeURIComponent(motivo)}`;
+        }
+    } else {
+        if (!confirm(`¿Estás seguro de marcar esta solicitud como ${nuevoEstado}?`)) return;
+    }
 
     try {
-        const respuesta = await fetchAutenticado(`/api/solicitudes/admin/${id}/estado?estado=${nuevoEstado}`, {
+        const respuesta = await fetchAutenticado(url, {
             method: 'PATCH'
         });
         if (!respuesta.ok) {

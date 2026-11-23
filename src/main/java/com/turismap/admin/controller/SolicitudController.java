@@ -135,8 +135,9 @@ public class SolicitudController {
     @PreAuthorize("hasRole('ADMIN')")
     public CompletableFuture<ResponseEntity<?>> cambiarEstado(
             @PathVariable("id") String id,
-            @RequestParam("estado") String estado) {
-        return solicitudService.actualizarEstado(id, estado)
+            @RequestParam("estado") String estado,
+            @RequestParam(value = "motivo", required = false) String motivo) {
+        return solicitudService.actualizarEstado(id, estado, motivo)
                 .<ResponseEntity<?>>thenApply(ok -> ok
                         ? ResponseEntity.ok(Map.of("mensaje", "Estado actualizado correctamente"))
                         : ResponseEntity.status(HttpStatus.NOT_FOUND).body("No se encontró la solicitud"))
