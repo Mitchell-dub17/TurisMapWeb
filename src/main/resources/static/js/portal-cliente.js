@@ -26,9 +26,9 @@ function nombrePlan(solicitud) {
 
 document.addEventListener('DOMContentLoaded', async () => {
     const token = localStorage.getItem('token');
-    const rol = (localStorage.getItem('userTipo') || '').toLowerCase();
+    const rol = (localStorage.getItem('userTipo') || '').trim().toLowerCase();
     if (!token || rol !== 'cliente') {
-        cerrarSesionCliente();
+        await cerrarSesionCliente();
         return;
     }
 
@@ -135,10 +135,26 @@ function mostrarVista(vista) {
     }
 }
 
+async function extraerMensajeErrorCliente(respuesta) {
+    try {
+        const texto = await respuesta.text();
+        if (!texto) return '';
+        try {
+            const data = JSON.parse(texto);
+            return data.mensaje || data.message || data.error || texto;
+        } catch {
+            return texto;
+        }
+    } catch {
+        return '';
+    }
+}
+
 async function fetchClienteAutenticado(url, opciones = {}) {
     const token = localStorage.getItem('token');
-    if (!token) {
-        cerrarSesionCliente();
+    const rol = (localStorage.getItem('userTipo') || '').trim().toLowerCase();
+    if (!token || rol !== 'cliente') {
+        await cerrarSesionCliente();
         throw new Error('La sesión del cliente no está disponible.');
     }
     const headers = new Headers(opciones.headers || {});
@@ -148,12 +164,21 @@ async function fetchClienteAutenticado(url, opciones = {}) {
     }
 
     const respuesta = await fetch(url, { ...opciones, headers });
-    if (respuesta.status === 401 || respuesta.status === 403) {
-        cerrarSesionCliente();
-        throw new Error('La sesión expiró o no tiene permisos para esta operación.');
+    if (respuesta.status === 401) {
+        await cerrarSesionCliente();
+        throw new Error('Tu sesión ha expirado. Inicia sesión nuevamente.');
+    }
+    if (respuesta.status === 403) {
+        const detalle = await extraerMensajeErrorCliente(respuesta);
+        const mensaje = detalle || 'No tienes permisos suficientes para realizar esta operación.';
+        mostrarNotificacion(mensaje, 'advertencia');
+        const errorPermisos = new Error(mensaje);
+        errorPermisos.status = 403;
+        errorPermisos.notificado = true;
+        throw errorPermisos;
     }
     if (!respuesta.ok) {
-        const detalle = await respuesta.text();
+        const detalle = await extraerMensajeErrorCliente(respuesta);
         throw new Error(detalle || `Error del servidor (${respuesta.status}).`);
     }
     return respuesta;
@@ -499,7 +524,9 @@ async function guardarInformacion(event) {
         mostrarNotificacion('¡Información comercial guardada y actualizada con éxito!', 'exito');
     } catch (error) {
         console.error('Error al guardar la información del comercio:', error);
-        mostrarNotificacion(error.message || 'No se pudo guardar la información.', 'error');
+        if (!error?.notificado) {
+            mostrarNotificacion(error.message || 'No se pudo guardar la información.', 'error');
+        }
     } finally {
         boton.disabled = false;
         boton.textContent = 'Guardar información';
@@ -649,7 +676,9 @@ async function guardarGaleriaCliente() {
         mostrarNotificacion('¡Galería actualizada y sincronizada con la app móvil!', 'exito');
     } catch (error) {
         console.error('Error al guardar galería:', error);
-        mostrarNotificacion(error.message || 'No se pudo guardar la galería.', 'error');
+        if (!error?.notificado) {
+            mostrarNotificacion(error.message || 'No se pudo guardar la galería.', 'error');
+        }
     } finally {
         boton.disabled = false;
         boton.textContent = 'Guardar galería';
@@ -801,7 +830,9 @@ function renderizarResenas() {
                 renderizarResenas();
                 mostrarNotificacion('¡Respuesta publicada para los visitantes en la app móvil!', 'exito');
             } catch (err) {
-                mostrarNotificacion('No se pudo guardar la respuesta.', 'error');
+                if (!err?.notificado) {
+                    mostrarNotificacion(err.message || 'No se pudo guardar la respuesta.', 'error');
+                }
             } finally {
                 btnGuardarResp.disabled = false;
                 btnGuardarResp.textContent = 'Publicar respuesta';
@@ -821,7 +852,9 @@ function renderizarResenas() {
                 renderizarResenas();
                 mostrarNotificacion('Reseña eliminada con éxito de la base de datos.', 'info');
             } catch (err) {
-                mostrarNotificacion('No fue posible eliminar la reseña.', 'error');
+                if (!err?.notificado) {
+                    mostrarNotificacion(err.message || 'No fue posible eliminar la reseña.', 'error');
+                }
                 btnEliminar.disabled = false;
             }
         });
@@ -973,8 +1006,19 @@ function formatearFecha(valor) {
         : 'Fecha no disponible';
 }
 
-function cerrarSesionCliente() {
+async function cerrarSesionCliente() {
     ['token', 'userTipo', 'userName', 'userCorreo', 'userTelefono'].forEach(clave =>
         localStorage.removeItem(clave));
+    try {
+        if (window.firebase && typeof window.firebase.auth === 'function') {
+            await window.firebase.auth().signOut();
+        } else if (typeof window.signOut === 'function' && window.auth) {
+            await window.signOut(window.auth);
+        } else if (window.firebaseAuth && typeof window.firebaseAuth.signOut === 'function') {
+            await window.firebaseAuth.signOut();
+        }
+    } catch (error) {
+        console.warn('No se pudo cerrar sesión en Firebase Auth:', error);
+    }
     window.location.replace('/login');
 }

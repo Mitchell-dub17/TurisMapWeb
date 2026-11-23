@@ -63,7 +63,7 @@ public class LugarController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    @PreAuthorize("permitAll()")
     public CompletableFuture<ResponseEntity<?>> obtenerLugar(@PathVariable String id) {
         return lugarService.obtenerLugarPorId(id)
                 .<ResponseEntity<?>>thenApply(lugar -> {
@@ -79,7 +79,7 @@ public class LugarController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    @PreAuthorize("permitAll()")
     public CompletableFuture<ResponseEntity<?>> obtenerTodosLugares() {
         return lugarService.obtenerTodosLugares()
                 .<ResponseEntity<?>>thenApply(ResponseEntity::ok)
@@ -90,7 +90,7 @@ public class LugarController {
     }
 
     @GetMapping("/categoria/{categoria}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'CLIENTE')")
+    @PreAuthorize("permitAll()")
     public CompletableFuture<ResponseEntity<?>> obtenerLugaresPorCategoria(@PathVariable String categoria) {
         return lugarService.obtenerLugaresPorCategoria(categoria)
                 .<ResponseEntity<?>>thenApply(ResponseEntity::ok)

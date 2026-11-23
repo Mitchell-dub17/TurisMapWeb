@@ -27,16 +27,31 @@
         cargarResumen(estado.departamento);
     });
 
+    const CLAVES_SESION = ['token', 'userTipo', 'userName', 'userCorreo', 'userTelefono'];
+
     function verificarSesionAdmin() {
         const token = localStorage.getItem('token');
         const rol = (localStorage.getItem('userTipo') || '').trim().toLowerCase();
         return Boolean(token && rol === 'admin');
     }
 
-    function cerrarSesion() {
-        localStorage.clear();
+    async function cerrarSesion() {
+        CLAVES_SESION.forEach((clave) => localStorage.removeItem(clave));
+        try {
+            if (window.firebase && typeof window.firebase.auth === 'function') {
+                await window.firebase.auth().signOut();
+            } else if (typeof window.signOut === 'function' && window.auth) {
+                await window.signOut(window.auth);
+            } else if (window.firebaseAuth && typeof window.firebaseAuth.signOut === 'function') {
+                await window.firebaseAuth.signOut();
+            }
+        } catch (error) {
+            console.warn('No se pudo cerrar sesión en Firebase Auth:', error);
+        }
         window.location.replace('/login');
     }
+
+    window.cerrarSesion = cerrarSesion;
 
     function inicializarReferenciasDom() {
         dom.selectDepartamento = document.getElementById('bi-admin-departamento');
@@ -141,8 +156,26 @@
                 signal: controlador.signal
             });
 
-            if (respuesta.status === 401 || respuesta.status === 403) {
-                cerrarSesion();
+            if (respuesta.status === 401) {
+                await cerrarSesion();
+                return;
+            }
+
+            if (respuesta.status === 403) {
+                let mensajePermisos = 'No tienes permisos suficientes para consultar este panel administrativo.';
+                try {
+                    const texto = await respuesta.text();
+                    if (texto) {
+                        const parsed = JSON.parse(texto);
+                        const detalle = parsed && (parsed.mensaje || parsed.message || parsed.error);
+                        if (typeof detalle === 'string' && detalle.trim()) {
+                            mensajePermisos = detalle.trim();
+                        }
+                    }
+                } catch (_) {
+                    // Mantener mensaje por defecto si el cuerpo no es JSON
+                }
+                renderizarEstadoError(mensajePermisos);
                 return;
             }
 

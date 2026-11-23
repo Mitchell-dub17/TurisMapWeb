@@ -55,25 +55,11 @@ public class CustomUserDetailsService implements UserDetailsService {
                 );
             }
 
-            if (usuario.getRol() == null
-                    || usuario.getRol().isBlank()) {
-                log.error(
-                        "El usuario {} no tiene un rol configurado",
-                        usuario.getEmail()
-                );
+            String rol = usuarioFirestoreService.resolverRolEfectivo(usuario);
 
-                throw new UsernameNotFoundException(
-                        "El usuario no tiene un rol asignado"
-                );
-            }
-
-            String rol = usuario.getRol()
-                    .trim()
-                    .toUpperCase(Locale.ROOT);
-
-            if (!rol.equals("ADMIN") && !rol.equals("CLIENTE")) {
+            if (rol == null || (!rol.equals("ADMIN") && !rol.equals("CLIENTE"))) {
                 log.warn(
-                        "Rol no reconocido para el usuario {}: {}",
+                        "Rol efectivo no autorizado para el usuario {}: {}",
                         usuario.getEmail(),
                         rol
                 );

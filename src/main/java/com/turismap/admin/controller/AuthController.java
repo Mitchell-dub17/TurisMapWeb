@@ -74,27 +74,25 @@ public class AuthController {
                                 .body("El usuario no está registrado en TurisMap");
                     }
 
-                    String plan = (usuario.getPlan() != null)
-                            ? usuario.getPlan().trim().toUpperCase(Locale.ROOT)
-                            : "NINGUNO";
-
-                    String rol = (usuario.getRol() != null && !usuario.getRol().isBlank())
+                    String rolOriginal = (usuario.getRol() != null && !usuario.getRol().isBlank())
                             ? usuario.getRol().trim().toUpperCase(Locale.ROOT)
                             : "VIAJERO";
+                    String rol = usuarioFirestoreService.resolverRolEfectivo(usuario);
 
-                    if (rol.equals("VIAJERO")) {
+                    if ("CLIENTE".equals(rol) && !"CLIENTE".equals(rolOriginal)) {
+                        log.info("Usuario {} promovido a CLIENTE por contar con plan {}", email, usuario.getPlan());
+                    }
+
+                    if ("VIAJERO".equals(rol)) {
                         log.info("Se rechazó el acceso web para la cuenta VIAJERO: {}", email);
                         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                                 .body("Las cuentas VIAJERO deben iniciar sesión desde la aplicación móvil. El acceso web está reservado para ADMIN y CLIENTE.");
                     }
 
-                    // ==============================================================
-                    // Si el usuario tiene plan Socio o Premium,
-                    // se le habilita dinámicamente el acceso como CLIENTE.
-                    // ==============================================================
-                    if ((plan.contains("SOCIO") || plan.contains("PREMIUM")) && !rol.equals("ADMIN")) {
-                        rol = "CLIENTE";
-                        log.info("Usuario {} promovido a CLIENTE por contar con plan {}", email, plan);
+                    if (!"ADMIN".equals(rol) && !"CLIENTE".equals(rol)) {
+                        log.warn("Rol no autorizado para acceso web en {}: {}", email, rol);
+                        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                                .body("El rol del usuario no está autorizado para el acceso web.");
                     }
 
                     UserDetails userDetails = User.builder()
