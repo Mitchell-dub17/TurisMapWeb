@@ -57,7 +57,9 @@ public class SecurityConfig {
                                 "/inicio",
                                 "/login",
                                 "/admin",
-                                "/portal-cliente"
+                                "/admin/dashboard",
+                                "/portal-cliente",
+                                "/portal-cliente/dashboard"
                         ).permitAll()
 
                         // 4. Recursos estáticos

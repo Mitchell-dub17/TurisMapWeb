@@ -49,4 +49,14 @@ public class WebController {
     public String portalCliente() {
         return "portal-cliente";
     }
+    
+    @GetMapping("/admin/dashboard")
+    public String verDashboardAdmin() {
+        return "dashboard-admin";
+    }
+
+    @GetMapping("/portal-cliente/dashboard")
+    public String verDashboardCliente() {
+        return "dashboard-cliente";
+    }
 }

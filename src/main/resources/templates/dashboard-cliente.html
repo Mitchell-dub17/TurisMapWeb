@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TurisMap Socios — Dashboard BI</title>
+    <link rel="stylesheet" th:href="@{/css/dashboard-bi.css(v=2)}">
+</head>
+<body>
+
+<div class="dashboard-container client-dashboard">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon" aria-hidden="true">⌖</div>
+            <div class="brand-text">
+                <h2>TurisMap</h2>
+                <small>PORTAL DE SOCIOS</small>
+            </div>
+        </div>
+        <nav aria-label="Navegación de socios">
+            <ul>
+                <li>
+                    <a th:href="@{/portal-cliente/dashboard}" class="active">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+                        <span>Dashboard BI</span>
+                    </a>
+                </li>
+                <li>
+                    <a th:href="@{/portal-cliente}">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                        <span>Volver a Mis Negocios</span>
+                    </a>
+                </li>
+                <li class="sidebar-logout">
+                    <a href="#" class="logout-link" onclick="event.preventDefault(); ['token','userTipo','userName','userCorreo','userTelefono'].forEach(k => localStorage.removeItem(k)); window.location.replace('/login');">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+                        <span>Cerrar sesión</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+        <div class="client-sidebar-note">
+            <strong>Analítica de tu negocio</strong>
+            <span>Monitorea reputación, visibilidad en mapa y salud de tu ficha.</span>
+        </div>
+    </aside>
+
+    <!-- CONTENIDO PRINCIPAL BI (SOCIO) -->
+    <main class="main-content client-main">
+        <header class="page-header client-page-header">
+            <div>
+                <p class="eyebrow">INTELIGENCIA COMERCIAL · MI PORTAFOLIO</p>
+                <h1>Rendimiento de tus Comercios</h1>
+                <p>Indicadores vitales de visibilidad, reputación turística y estado de tus fichas en la app.</p>
+                <div class="bi-question-pill">
+                    <span>Pregunta clave: ¿Cómo evolucionan mis calificaciones, reseñas y completitud de ficha?</span>
+                </div>
+            </div>
+            <button type="button" class="btn-secondary" onclick="document.getElementById('modal-bi-reglas-cliente').classList.add('active')">
+                Reglas de Visibilidad
+            </button>
+        </header>
+
+        <div class="bi-shell">
+            <!-- PILAR 2: ALERTAS VISUALES DEL SOCIO -->
+            <div class="bi-alerts-bar">
+                <div class="bi-alerts-label">
+                    <span>Alertas Visuales · Salud de Ficha</span>
+                </div>
+                <div class="bi-semaforo-group" id="bi-cliente-semaforo-filtros">
+                    <button type="button" class="bi-semaforo-btn active" data-bi-status="all">Todos</button>
+                    <button type="button" class="bi-semaforo-btn" data-bi-status="ok">
+                        <span class="bi-dot bi-dot-ok"></span>
+                        <span>Óptimo (<strong id="bi-cli-count-ok">0</strong>)</span>
+                    </button>
+                    <button type="button" class="bi-semaforo-btn" data-bi-status="warn">
+                        <span class="bi-dot bi-dot-warn"></span>
+                        <span>Atención (<strong id="bi-cli-count-warn">0</strong>)</span>
+                    </button>
+                    <button type="button" class="bi-semaforo-btn" data-bi-status="risk">
+                        <span class="bi-dot bi-dot-risk"></span>
+                        <span>Incompleto (<strong id="bi-cli-count-risk">0</strong>)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- PILAR 1: 4 KPIS CENTRALES DEL SOCIO -->
+            <section class="bi-kpi-grid" id="bi-cliente-kpi-grid" aria-label="KPIs del Socio">
+                <article class="bi-kpi-card">
+                    <div>
+                        <div class="bi-kpi-top">
+                            <span class="bi-kpi-accent"></span>
+                            <span class="status-pill status-unpublished"><span class="status-dot"></span>Sin datos</span>
+                        </div>
+                        <p class="bi-kpi-title">Comercios Activos en App</p>
+                        <p class="bi-kpi-value" id="bi-cli-kpi-activos">0</p>
+                    </div>
+                    <div class="bi-kpi-footer">
+                        <span>Visibles para turistas</span>
+                        <span>Portafolio</span>
+                    </div>
+                </article>
+
+                <article class="bi-kpi-card">
+                    <div>
+                        <div class="bi-kpi-top">
+                            <span class="bi-kpi-accent"></span>
+                            <span class="status-pill status-unpublished"><span class="status-dot"></span>Sin datos</span>
+                        </div>
+                        <p class="bi-kpi-title">Calificación Promedio</p>
+                        <p class="bi-kpi-value" id="bi-cli-kpi-rating">—</p>
+                    </div>
+                    <div class="bi-kpi-footer">
+                        <span>Meta calidad: ≥ 4.5 ★</span>
+                        <span>Reputación</span>
+                    </div>
+                </article>
+
+                <article class="bi-kpi-card">
+                    <div>
+                        <div class="bi-kpi-top">
+                            <span class="bi-kpi-accent"></span>
+                            <span class="status-pill status-unpublished"><span class="status-dot"></span>Sin datos</span>
+                        </div>
+                        <p class="bi-kpi-title">Total Reseñas Recibidas</p>
+                        <p class="bi-kpi-value" id="bi-cli-kpi-resenas">0</p>
+                    </div>
+                    <div class="bi-kpi-footer">
+                        <span>Opiniones verificadas</span>
+                        <span>Interacción</span>
+                    </div>
+                </article>
+
+                <article class="bi-kpi-card">
+                    <div>
+                        <div class="bi-kpi-top">
+                            <span class="bi-kpi-accent"></span>
+                            <span class="status-pill status-unpublished"><span class="status-dot"></span>Sin datos</span>
+                        </div>
+                        <p class="bi-kpi-title">Reseñas sin Responder</p>
+                        <p class="bi-kpi-value" id="bi-cli-kpi-pendientes">0</p>
+                    </div>
+                    <div class="bi-kpi-footer">
+                        <span>Umbral ideal: 0 pendientes</span>
+                        <span>Atención</span>
+                    </div>
+                </article>
+            </section>
+
+            <!-- PILAR 4A: JERARQUÍA VISUAL (NIVEL ANALÍTICO) -->
+            <section class="bi-analytical-grid" aria-label="Análisis del Portafolio">
+                <article class="bento-card">
+                    <div class="bento-card-header">
+                        <div>
+                            <h2 class="bento-card-title">Tendencia Temporal de Reseñas</h2>
+                            <p class="page-subtitle" style="font-size: 12.5px;">Actividad de visitantes en los últimos 6 meses</p>
+                        </div>
+                        <div class="bi-chart-legend">
+                            <span>■ Reseñas</span>
+                        </div>
+                    </div>
+
+                    <div class="bi-chart-box">
+                        <div class="bi-bars-stage" id="bi-cli-trend-bars">
+                            <div class="bi-bar-col"><span class="bi-bar-val">0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
+                            <div class="bi-bar-col"><span class="bi-bar-val">0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
+                            <div class="bi-bar-col"><span class="bi-bar-val">0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
+                            <div class="bi-bar-col"><span class="bi-bar-val">0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
+                            <div class="bi-bar-col"><span class="bi-bar-val">0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
+                            <div class="bi-bar-col"><span class="bi-bar-val">0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
+                        </div>
+                        <div class="bi-bars-labels" id="bi-cli-trend-labels">
+                            <span>Mes 1</span>
+                            <span>Mes 2</span>
+                            <span>Mes 3</span>
+                            <span>Mes 4</span>
+                            <span>Mes 5</span>
+                            <span>Mes 6</span>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="bento-card">
+                    <div class="bento-card-header">
+                        <div>
+                            <h2 class="bento-card-title">Salud de Ficha y Valoraciones</h2>
+                            <p class="page-subtitle" style="font-size: 12.5px;">Indicadores de calidad en tu perfil público</p>
+                        </div>
+                        <span class="bento-step-pill">CALIDAD</span>
+                    </div>
+
+                    <div class="bi-top-list" id="bi-cli-top-list">
+                        <div>
+                            <div class="bi-top-row-head"><span>Valoraciones 5 ★</span><span>0 (0%)</span></div>
+                            <div class="bi-progress-track"><div class="bi-progress-fill" style="width: 0%;"></div></div>
+                        </div>
+                        <div>
+                            <div class="bi-top-row-head"><span>Reseñas Respondidas</span><span>0 (0%)</span></div>
+                            <div class="bi-progress-track"><div class="bi-progress-fill" style="width: 0%;"></div></div>
+                        </div>
+                        <div>
+                            <div class="bi-top-row-head"><span>Galería Multimedia (≥ 3 fotos)</span><span>0 (0%)</span></div>
+                            <div class="bi-progress-track"><div class="bi-progress-fill" style="width: 0%;"></div></div>
+                        </div>
+                        <div>
+                            <div class="bi-top-row-head"><span>Coordenadas GPS Verificadas</span><span>0 (0%)</span></div>
+                            <div class="bi-progress-track"><div class="bi-progress-fill" style="width: 0%;"></div></div>
+                        </div>
+                    </div>
+
+                    <div class="bi-rule-footnote">
+                        <span>Recomendación:</span>
+                        <strong>Mantener GPS activo y responder en &lt; 24h</strong>
+                    </div>
+                </article>
+            </section>
+
+            <!-- PILAR 4B: JERARQUÍA VISUAL (NIVEL TÁCTICO) -->
+            <section class="table-card-pro" aria-label="Estado Táctico por Establecimiento">
+                <div style="padding: 20px 24px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                    <div>
+                        <h2 class="bento-card-title">Estado Táctico por Establecimiento</h2>
+                        <p class="page-subtitle" style="font-size: 12.5px;">Diagnóstico operativo y acciones sugeridas para mejorar visibilidad</p>
+                    </div>
+                    <span class="bento-step-pill" id="bi-cli-tactical-status">EN ESPERA DE DATOS</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="solicitudes-table">
+                        <thead>
+                        <tr>
+                            <th>MI COMERCIO</th>
+                            <th>PLAN Y CATEGORÍA</th>
+                            <th>INDICADOR DE FICHA</th>
+                            <th>SEMÁFORO Y ACCIÓN SUGERIDA</th>
+                        </tr>
+                        </thead>
+                        <tbody id="bi-cli-tactical-body">
+                        <tr>
+                            <td colspan="4" class="table-loading">
+                                Sin datos cargados. Se actualizará automáticamente al consultar tus comercios y reseñas.
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- PILAR 3: DATOS CENTRALIZADOS -->
+            <div class="bi-central-sync-strip">
+                <div class="bi-sync-info">
+                    <div class="bi-sync-icon" aria-hidden="true">
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <circle cx="6" cy="12" r="2.5"></circle>
+                            <circle cx="18" cy="6" r="2.5"></circle>
+                            <circle cx="18" cy="18" r="2.5"></circle>
+                            <line x1="8.2" y1="10.8" x2="15.8" y2="7.2"></line>
+                            <line x1="8.2" y1="13.2" x2="15.8" y2="16.8"></line>
+                        </svg>
+                    </div>
+                    <div>
+                        <strong style="font-size: 13.5px; display: block;">Datos Centralizados · Sincronización en Vivo</strong>
+                        <span style="font-size: 12px; color: #64748B;">Conectado directamente con tu ficha pública en la aplicación móvil TurisMap</span>
+                    </div>
+                </div>
+                <div class="bi-sync-endpoints">
+                    <span class="bi-endpoint-chip">/api/comercios/mios</span>
+                    <span class="bi-endpoint-chip">/api/resenas/destino</span>
+                    <span class="bi-endpoint-chip">/api/solicitudes/mias</span>
+                </div>
+            </div>
+
+            <footer class="bi-thesis-footer">
+                “Un buen dashboard responde preguntas empresariales, no es una simple acumulación de datos.”
+            </footer>
+        </div>
+    </main>
+</div>
+
+<!-- MODAL REGLAS DE VISIBILIDAD -->
+<div class="modal-overlay" id="modal-bi-reglas-cliente">
+    <div class="modal-card" style="max-width: 520px;">
+        <button type="button" class="btn-modal-close" onclick="document.getElementById('modal-bi-reglas-cliente').classList.remove('active')">✕</button>
+        <div class="modal-header">
+            <span class="modal-badge">GUÍA DE RENDIMIENTO DEL SOCIO</span>
+            <h3 class="modal-title">Reglas de Visibilidad y Calidad</h3>
+            <p class="modal-subtitle">Criterios que evalúan la salud de tu ficha dentro de la app móvil</p>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="detalle-item" style="background: #ECFDF5; border-color: #A7F3D0;">
+                <strong style="color: #059669;">● Verde — Ficha Óptima</strong>
+                <span>Comercio publicado, coordenadas GPS activas, al menos 3 fotos y calificación ≥ 4.5 ★.</span>
+            </div>
+            <div class="detalle-item" style="background: #FFFBEB; border-color: #FDE68A;">
+                <strong style="color: #D97706;">● Amarillo — Requiere Atención</strong>
+                <span>Faltan fotografías en galería, horario sin definir o reseñas recientes sin responder.</span>
+            </div>
+            <div class="detalle-item" style="background: #FEF2F2; border-color: #FECACA;">
+                <strong style="color: #DC2626;">● Rojo — Ficha Incompleta</strong>
+                <span>Sin coordenadas GPS configuradas (no aparece en el mapa) o pendiente de publicación.</span>
+            </div>
+        </div>
+        <div class="modal-actions-footer">
+            <button type="button" class="btn-primary" onclick="document.getElementById('modal-bi-reglas-cliente').classList.remove('active')">Entendido</button>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>
