@@ -6,8 +6,6 @@ import {
     signOut
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
-console.log("🟢 [TurisMap] auth.js cargado correctamente");
-
 // Configuración web de Firebase
 const firebaseConfig = {
     apiKey: "AIzaSyCRdPUMD1oKb-MM3kvfTP-zQAmqfvSYc8A",
@@ -41,7 +39,6 @@ const regPasswordConfirm = document.getElementById("regPasswordConfirm");
 if (loginForm) {
     loginForm.addEventListener("submit", async function (event) {
         event.preventDefault();
-        console.log("🔵 [TurisMap] Formulario de login enviado");
 
         const submitBtn = document.getElementById("btnLoginSubmit") || loginForm.querySelector('button[type="submit"]');
         const email = emailInput ? emailInput.value.trim() : "";
@@ -66,13 +63,9 @@ if (loginForm) {
             localStorage.removeItem("userCorreo");
             localStorage.removeItem("userTelefono");
 
-            console.log("🟡 [TurisMap] Autenticando con Firebase:", email);
             const userCredential = await signInWithEmailAndPassword(auth, email, password);
-
-            console.log("🟡 [TurisMap] Obteniendo token de Firebase...");
             const firebaseIdToken = await userCredential.user.getIdToken();
 
-            console.log("🟡 [TurisMap] Validando credenciales con Spring Boot (/api/auth/login)...");
             const response = await fetch("/api/auth/login", {
                 method: "POST",
                 headers: {
@@ -108,7 +101,6 @@ if (loginForm) {
             }
 
             const rol = data.tipo.toLowerCase();
-            console.log("🟢 [TurisMap] Login exitoso. Rol detectado:", rol);
 
             localStorage.setItem("token", data.token);
             localStorage.setItem("userTipo", rol);

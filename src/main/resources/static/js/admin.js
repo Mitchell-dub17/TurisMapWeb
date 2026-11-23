@@ -1186,9 +1186,6 @@ function actualizarKpis() {
     const pendientes = solicitudesCache.filter(s => (s.estado || 'PENDIENTE') === 'PENDIENTE').length;
     const aprobadas = solicitudesCache.filter(s => s.estado === 'APROBADO').length;
     const rechazadas = solicitudesCache.filter(s => s.estado === 'RECHAZADO').length;
-    const registrados = solicitudesCache.filter(s =>
-        ['COMERCIO_REGISTRADO', 'COMERCIO_REGISTRADO_Y_PUBLICADO'].includes(s.estado)
-    ).length;
 
     const elTotal = document.getElementById('kpi-total');
     const elPend = document.getElementById('kpi-pendientes');
@@ -1703,13 +1700,6 @@ window.cargarSolicitudEnFormulario = async function(solicitudId) {
         await cargarMunicipios();
     }
 
-    // Rellenar formulario con datos de la solicitud
-    console.log('Datos de la solicitud:', solicitud);
-    console.log('Categoría:', solicitud.categoria);
-    console.log('Plan ID:', solicitud.planId);
-    console.log('Planes disponibles:', planesCache);
-    console.log('IDs de planes:', planesCache.map(p => p.id));
-
     // Mapeo de categorías (de solicitud a select del formulario)
     const mapeoCategorias = {
         'restaurante_comida': 'Restaurante / Comida Típica',
@@ -1723,29 +1713,11 @@ window.cargarSolicitudEnFormulario = async function(solicitudId) {
 
     const categoriaMapeada = mapeoCategorias[solicitud.categoria] || solicitud.categoria;
 
-    console.log('Categoría original:', solicitud.categoria);
-    console.log('Categoría mapeada:', categoriaMapeada);
-
     // Asignar categoría
     const selectTipo = document.getElementById('tipo');
-    console.log('Select tipo existe:', !!selectTipo);
-    console.log('Opciones en select tipo:', selectTipo.options.length);
-
-    // Ver valores exactos de cada opción
-    for (let i = 0; i < selectTipo.options.length; i++) {
-        console.log(`Opción ${i}: value="${selectTipo.options[i].value}", text="${selectTipo.options[i].text}"`);
-    }
-
-    // Asignar directamente
-    selectTipo.value = categoriaMapeada;
-    console.log('Valor asignado a select tipo:', selectTipo.value);
-    console.log('selectedIndex:', selectTipo.selectedIndex);
-
-    // Forzar actualización visual
-    setTimeout(() => {
+    if (selectTipo) {
         selectTipo.value = categoriaMapeada;
-        console.log('Valor después de setTimeout:', selectTipo.value);
-    }, 10);
+    }
 
     // Mapeo de planes (de solicitud a select del formulario)
     const mapeoPlanes = {
@@ -1792,10 +1764,6 @@ window.cargarSolicitudEnFormulario = async function(solicitudId) {
 
     // Asignar plan
     const selectPlan = document.getElementById('plan');
-    console.log('Select plan existe:', !!selectPlan);
-    console.log('Opciones en select plan:', selectPlan.options.length);
-    console.log('Plan ID a asignar:', planIdAsignar);
-
     selectPlan.value = planIdAsignar;
 
     // Buscar lugarId correspondiente al nombre del municipio

@@ -1,6 +1,5 @@
 package com.turismap.admin.controller;
 
-import com.turismap.admin.model.PlanComercio;
 import com.turismap.admin.service.PlanComercioService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -8,7 +7,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 @Slf4j

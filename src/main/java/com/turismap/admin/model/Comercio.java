@@ -8,7 +8,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.util.List;
-import java.util.Map;
 
 @Data
 @Builder
@@ -54,12 +53,4 @@ public class Comercio {
 
     private Timestamp creadoEn;
     private Timestamp actualizadoEn;
-
-    public String getSolicitudId() {
-        return solicitudId;
-    }
-
-    public void setSolicitudId(String solicitudId) {
-        this.solicitudId = solicitudId;
-    }
 }

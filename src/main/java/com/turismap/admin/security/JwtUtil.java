@@ -56,10 +56,6 @@ public class JwtUtil {
         return extractClaim(token, Claims::getSubject);
     }
 
-    public Date extractExpiration(String token) {
-        return extractClaim(token, Claims::getExpiration);
-    }
-
     public <T> T extractClaim(
             String token,
             Function<Claims, T> claimsResolver
@@ -76,17 +72,6 @@ public class JwtUtil {
                 .getBody();
     }
 
-    private boolean isTokenExpired(String token) {
-        Date expirationDate = extractExpiration(token);
-
-        return expirationDate == null
-                || expirationDate.before(new Date());
-    }
-
-    public String generateToken(UserDetails userDetails) {
-        return generateToken(userDetails, Map.of());
-    }
-
     public String generateToken(UserDetails userDetails, Map<String, Object> additionalClaims) {
         Map<String, Object> claims = new HashMap<>(additionalClaims);
 
@@ -94,13 +79,6 @@ public class JwtUtil {
                 claims,
                 userDetails.getUsername()
         );
-    }
-
-    public String generateToken(String username, String rol) {
-        Map<String, Object> claims = new HashMap<>();
-        claims.put("rol", rol);
-
-        return createToken(claims, username);
     }
 
     private String createToken(
