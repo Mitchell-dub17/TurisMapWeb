@@ -194,6 +194,7 @@ async function cargarDatosPortal() {
     if (resultadoComercios.status === 'fulfilled' && Array.isArray(resultadoComercios.value)) {
         portalCliente.comercios = resultadoComercios.value;
         renderizarComercios();
+        precargarConteoResenas(portalCliente.comercios);
     } else {
         document.getElementById('estado-comercios').hidden = false;
         document.getElementById('estado-comercios').textContent = 'No fue posible consultar tus comercios.';
@@ -210,6 +211,43 @@ async function cargarDatosPortal() {
         document.getElementById('estado-solicitudes').hidden = false;
         document.getElementById('estado-solicitudes').textContent = 'No fue posible consultar tus solicitudes.';
     }
+}
+
+async function precargarConteoResenas(comercios) {
+    if (!Array.isArray(comercios) || !comercios.length) return;
+    await Promise.allSettled(
+        comercios.map(async comercio => {
+            if (!comercio?.id) return;
+            const respuesta = await fetchClienteAutenticado(
+                `/api/resenas/destino/comercio/${encodeURIComponent(comercio.id)}`
+            );
+            const resenas = await respuesta.json();
+            sincronizarMetricasResenas(comercio.id, resenas);
+        })
+    );
+}
+
+function sincronizarMetricasResenas(comercioId, resenas) {
+    const lista = Array.isArray(resenas) ? resenas : [];
+    const cantidad = lista.length;
+    const suma = lista.reduce((acc, item) => acc + (Number(item.calificacion) || 0), 0);
+    const promedio = cantidad > 0 ? suma / cantidad : 0;
+
+    const comercio = portalCliente.comercios.find(item => item.id === comercioId);
+    if (comercio) {
+        comercio.cantidadResenas = cantidad;
+        comercio.calificacionPromedio = promedio;
+    }
+
+    if (portalCliente.comercioActual?.id === comercioId) {
+        portalCliente.comercioActual.cantidadResenas = cantidad;
+        portalCliente.comercioActual.calificacionPromedio = promedio;
+        document.getElementById('resumen-calificacion').textContent = formatearCalificacion(promedio);
+        document.getElementById('resumen-total-resenas').textContent =
+            `${cantidad} ${cantidad === 1 ? 'reseña recibida' : 'reseñas recibidas'}`;
+    }
+
+    renderizarComercios();
 }
 
 function renderizarComercios() {
@@ -515,7 +553,11 @@ async function guardarInformacion(event) {
             method: 'PUT',
             body: JSON.stringify(actualizado)
         });
-        portalCliente.comercioActual = await respuesta.json();
+        const guardado = await respuesta.json();
+        guardado.cantidadResenas = comercio.cantidadResenas;
+        guardado.calificacionPromedio = comercio.calificacionPromedio;
+
+        portalCliente.comercioActual = guardado;
         portalCliente.cambiosInformacionPendientes = false;
         portalCliente.comercios = portalCliente.comercios.map(item =>
             item.id === comercio.id ? portalCliente.comercioActual : item);
@@ -665,7 +707,11 @@ async function guardarGaleriaCliente() {
             method: 'PUT',
             body: JSON.stringify(actualizado)
         });
-        portalCliente.comercioActual = await respuesta.json();
+        const guardado = await respuesta.json();
+        guardado.cantidadResenas = comercio.cantidadResenas;
+        guardado.calificacionPromedio = comercio.calificacionPromedio;
+
+        portalCliente.comercioActual = guardado;
         portalCliente.comercios = portalCliente.comercios.map(item =>
             item.id === comercio.id ? portalCliente.comercioActual : item);
         portalCliente.imagenesExistentes = [...imagenUrls];
@@ -718,6 +764,10 @@ function renderizarResenas() {
     document.getElementById('conteo-resenas').textContent =
         `${resenas.length} ${resenas.length === 1 ? 'reseña' : 'reseñas'}`;
     estado.hidden = resenas.length > 0;
+
+    if (portalCliente.comercioActual?.id) {
+        sincronizarMetricasResenas(portalCliente.comercioActual.id, resenas);
+    }
 
     if (!resenas.length) {
         estado.textContent = 'Este comercio todavía no tiene opiniones registradas.';
