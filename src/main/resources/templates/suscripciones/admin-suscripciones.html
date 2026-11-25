@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TurisMap Admin — Suscripciones</title>
+    <link rel="stylesheet" href="/css/suscripciones/suscripciones.css" />
+</head>
+<body>
+<!-- Sidebar Administración (misma estructura de la captura) -->
+<aside class="sidebar">
+    <div>
+        <div class="sidebar-brand">
+            <div class="brand-pin">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>
+            </div>
+            <div class="brand-text">
+                <h2>TurisMap</h2>
+                <span>Administración</span>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav">
+            <a href="/admin/dashboard" class="nav-link"><span>Dashboard BI</span></a>
+            <a href="/admin" class="nav-link"><span>Gestionar Negocios</span></a>
+            <a href="/admin" class="nav-link"><span>Gestionar Pueblos</span></a>
+            <a href="/admin" class="nav-link"><span>Usuarios y Roles</span></a>
+            <a href="/admin" class="nav-link"><span>Solicitudes de Planes</span></a>
+            <a href="/suscripciones/admin" class="nav-link active"><span>Suscripciones</span></a>
+        </nav>
+    </div>
+
+    <div class="sidebar-footer">
+        <a href="/login" class="btn-logout">Cerrar Sesión</a>
+    </div>
+</aside>
+
+<!-- Contenido Principal -->
+<main class="main-wrapper">
+    <div class="top-bar">
+        <a href="/admin" class="btn-back">← Regresar a la vista principal</a>
+        <div style="display: flex; gap: 10px;">
+            <button type="button" id="btn-abrir-asignar" class="btn btn-primary btn-sm">+ Asignar Suscripción</button>
+        </div>
+    </div>
+
+    <div class="page-title-block">
+        <h1>Suscripciones de Clientes</h1>
+        <p>Controla los planes contratados, valida comprobantes de pago y gestiona la vigencia de los comercios.</p>
+    </div>
+
+    <!-- Tarjeta blanca principal con filtros y tabla vacía -->
+    <div class="white-card">
+        <span class="section-kicker">Listado y Control de Membresías</span>
+
+        <div class="filter-bar">
+            <input
+                    type="text"
+                    id="buscador-admin"
+                    class="form-control"
+                    style="max-width: 300px;"
+                    placeholder="Buscar por cliente, correo o plan..."
+            />
+
+            <div class="filter-pills">
+                <button type="button" class="filter-chip active" data-filter="todos">Todas (<span id="count-todos">0</span>)</button>
+                <button type="button" class="filter-chip" data-filter="pendiente">Pendientes (<span id="count-pendiente">0</span>)</button>
+                <button type="button" class="filter-chip" data-filter="vencer">Por vencer (<span id="count-vencer">0</span>)</button>
+                <button type="button" class="filter-chip" data-filter="activa">Activas (<span id="count-activa">0</span>)</button>
+                <button type="button" class="filter-chip" data-filter="vencida">Vencidas (<span id="count-vencida">0</span>)</button>
+            </div>
+        </div>
+
+        <div style="overflow-x: auto;">
+            <table class="clean-table">
+                <thead>
+                <tr>
+                    <th>Cliente</th>
+                    <th>Negocios</th>
+                    <th>Plan</th>
+                    <th>Monto</th>
+                    <th>Vencimiento</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                </tr>
+                </thead>
+                <tbody id="tbody-suscripciones">
+                <tr id="fila-vacia-admin">
+                    <td colspan="7" style="padding: 44px 16px; text-align: center;">
+                        <strong style="display: block; font-size: 0.98rem; margin-bottom: 4px;">Sin suscripciones registradas</strong>
+                        <span style="color: var(--text-muted); font-size: 0.85rem;">
+                  Aquí aparecerán los clientes suscritos y pagos pendientes cuando se conecte la lógica.
+                </span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<!-- Modal Admin: Asignar / Registrar suscripción (mismo diseño del formulario Agregar Negocio) -->
+<div id="modal-asignar-admin" class="modal-backdrop">
+    <div class="modal-card">
+        <span class="section-kicker">Asignación Manual de Plan</span>
+        <h3 style="font-size: 1.2rem; margin-bottom: 16px;">Registrar Suscripción</h3>
+
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label>UID o Correo del Cliente *</label>
+                <input type="text" id="admin-input-cliente" class="form-control" placeholder="Ej. cliente@correo.com" />
+            </div>
+            <div class="form-group">
+                <label>Plan Asignado *</label>
+                <select id="admin-select-plan" class="form-control">
+                    <option value="">Selecciona plan...</option>
+                    <option value="basico">Emprendedor Ruta ($9.99)</option>
+                    <option value="pro">Comercio Pro ($19.99)</option>
+                    <option value="premium">Destino Destacado ($34.99)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label>Estado Inicial *</label>
+                <select id="admin-select-estado" class="form-control">
+                    <option value="ACTIVA">Activa</option>
+                    <option value="PENDIENTE_PAGO">Pendiente de pago</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Duración (días) *</label>
+                <input type="number" id="admin-input-dias" class="form-control" value="30" min="1" />
+            </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px;">
+            <button type="button" id="btn-cerrar-asignar" class="btn btn-outline">Cancelar</button>
+            <button type="button" id="btn-guardar-asignacion" class="btn btn-primary">Guardar suscripción</button>
+        </div>
+    </div>
+</div>
+
+<!-- Drawer lateral Admin para revisar comprobante y cambiar estado -->
+<div id="drawer-backdrop" class="drawer-backdrop"></div>
+<aside id="drawer-detalle" class="drawer-panel">
+    <div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
+            <span class="section-kicker" style="margin: 0;">Detalle de Suscripción</span>
+            <button type="button" id="btn-cerrar-drawer" class="btn btn-outline btn-sm">✕</button>
+        </div>
+
+        <h3 id="drawer-nombre" style="font-size: 1.2rem; margin-bottom: 4px;">Sin selección</h3>
+        <p id="drawer-subtitulo" style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 18px;"></p>
+
+        <div id="drawer-comprobante" class="upload-dropzone" style="cursor: default;">
+            <span>Sin comprobante adjunto</span>
+        </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px;">
+        <button type="button" id="btn-aprobar-suscripcion" class="btn btn-primary" style="width: 100%;">
+            Aprobar pago y activar
+        </button>
+        <button type="button" id="btn-suspender-suscripcion" class="btn btn-outline" style="width: 100%; color: var(--red-text);">
+            Marcar como vencida
+        </button>
+    </div>
+</aside>
+
+<!-- Plantilla de fila limpia para conectar Firestore después -->
+<template id="tpl-fila-admin">
+    <tr>
+        <td>
+            <strong data-field="cliente" style="display: block;"></strong>
+            <small data-field="correo" style="color: var(--text-muted); font-size: 0.78rem;"></small>
+        </td>
+        <td data-field="negocios"></td>
+        <td data-field="plan"></td>
+        <td><strong data-field="monto"></strong></td>
+        <td data-field="vencimiento"></td>
+        <td><span class="status-badge" data-field="estado"></span></td>
+        <td>
+            <button type="button" class="btn btn-soft btn-sm" data-action="revisar">Gestionar</button>
+        </td>
+    </tr>
+</template>
+
+<script src="/js/suscripciones-ui.js"></script>
+</body>
+</html>
