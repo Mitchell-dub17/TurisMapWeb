@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TurisMap Admin — Solicitudes de Planes</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/admin/admin-pro.css}">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="admin-page">
+<div class="admin-layout">
+    <aside th:replace="~{fragments/admin-sidebar :: sidebar('solicitudes')}"></aside>
+
+    <main class="main-content">
+        <div class="content-header">
+            <div>
+                <span class="page-kicker">Gestión Comercial</span>
+                <h1 class="page-title">Solicitudes de Planes</h1>
+                <p class="page-subtitle">Revisa las solicitudes de registro de comercios y el plan seleccionado por cada uno.</p>
+            </div>
+            <button type="button" class="btn-secondary" id="btn-refrescar-solicitudes">↻ Actualizar Lista</button>
+        </div>
+
+        <div class="kpi-grid">
+            <div class="kpi-card" onclick="filtrarPorEstado('TODAS')">
+                <div><span class="kpi-label">Total Solicitudes</span><h3 class="kpi-value" id="kpi-total">0</h3></div>
+                <div class="kpi-icon"><i data-lucide="file-text"></i></div>
+            </div>
+            <div class="kpi-card kpi-pending" onclick="filtrarPorEstado('PENDIENTE')">
+                <div><span class="kpi-label">Por Revisar</span><h3 class="kpi-value" id="kpi-pendientes">0</h3></div>
+                <div class="kpi-icon"><i data-lucide="clock"></i></div>
+            </div>
+            <div class="kpi-card kpi-approved" onclick="filtrarPorEstado('APROBADO')">
+                <div><span class="kpi-label">Aprobadas</span><h3 class="kpi-value" id="kpi-aprobadas">0</h3></div>
+                <div class="kpi-icon"><i data-lucide="check"></i></div>
+            </div>
+            <div class="kpi-card kpi-rejected" onclick="filtrarPorEstado('RECHAZADO')">
+                <div><span class="kpi-label">Descartadas</span><h3 class="kpi-value" id="kpi-rechazadas">0</h3></div>
+                <div class="kpi-icon"><i data-lucide="x"></i></div>
+            </div>
+        </div>
+
+        <div class="toolbar-card">
+            <div class="search-box-pro">
+                <span><i data-lucide="search"></i></span>
+                <input type="text" id="input-buscar-solicitud" placeholder="Buscar por negocio, encargado o teléfono...">
+            </div>
+
+            <div class="filter-pills">
+                <button type="button" class="pill-btn active" data-estado="TODAS" onclick="filtrarPorEstado('TODAS')">Todas</button>
+                <button type="button" class="pill-btn" data-estado="PENDIENTE" onclick="filtrarPorEstado('PENDIENTE')">Pendientes</button>
+                <button type="button" class="pill-btn" data-estado="APROBADO" onclick="filtrarPorEstado('APROBADO')">Aprobadas</button>
+                <button type="button" class="pill-btn" data-estado="COMERCIO_REGISTRADO" onclick="filtrarPorEstado('COMERCIO_REGISTRADO')">Registrados, sin publicar</button>
+                <button type="button" class="pill-btn" data-estado="COMERCIO_REGISTRADO_Y_PUBLICADO" onclick="filtrarPorEstado('COMERCIO_REGISTRADO_Y_PUBLICADO')">Registrados y publicados</button>
+                <button type="button" class="pill-btn" data-estado="RECHAZADO" onclick="filtrarPorEstado('RECHAZADO')">Rechazadas</button>
+            </div>
+        </div>
+
+        <div class="table-card-pro">
+            <div class="table-responsive">
+                <table class="solicitudes-table">
+                    <thead>
+                    <tr>
+                        <th>ESTABLECIMIENTO</th>
+                        <th>PLAN SOLICITADO</th>
+                        <th>PROPIETARIO / CONTACTO</th>
+                        <th>UBICACIÓN EN LA RUTA</th>
+                        <th>REGISTRO</th>
+                        <th>ESTADO</th>
+                        <th style="text-align: right;">ACCIONES</th>
+                    </tr>
+                    </thead>
+                    <tbody id="tbody-solicitudes">
+                    <tr><td colspan="7" style="text-align:center; padding:36px; color:#64748B;">Cargando solicitudes...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- MODAL: FICHA TÉCNICA DETALLADA -->
+<div class="modal-overlay" id="modal-detalle-solicitud">
+    <div class="modal-detalle-card">
+        <button type="button" class="btn-modal-close" onclick="cerrarDetalleSolicitud()">✕</button>
+        <span class="modal-badge" id="modal-det-badge">DETALLES DEL COMERCIO</span>
+        <h3 class="modal-title" id="modal-det-negocio">Nombre del Negocio</h3>
+        <p class="modal-subtitle" id="modal-det-sub">Municipio · Categoría</p>
+
+        <div class="detalle-grid">
+            <div class="detalle-item"><label>Encargado</label><strong id="modal-det-encargado">-</strong></div>
+            <div class="detalle-item"><label>Correo Electrónico</label><span id="modal-det-email">-</span></div>
+            <div class="detalle-item"><label>WhatsApp Oficial</label><div id="modal-det-whatsapp-wrapper">-</div></div>
+            <div class="detalle-item"><label>Fecha de Solicitud</label><span id="modal-det-fecha">-</span></div>
+            <div class="detalle-item"><label>Plan solicitado</label><span id="modal-det-plan">-</span></div>
+            <div class="detalle-item"><label>UID del propietario</label><span id="modal-det-propietario-uid">-</span></div>
+            <div class="detalle-item"><label>Horario</label><span id="modal-det-horario">-</span></div>
+            <div class="detalle-item"><label>Sitio web</label><a id="modal-det-sitio-web" target="_blank" rel="noopener noreferrer">No especificado</a></div>
+            <div class="detalle-item full-width">
+                <label>Coordenadas</label>
+                <span id="modal-det-coordenadas">No especificadas</span>
+                <a id="modal-det-mapa" target="_blank" rel="noopener noreferrer" hidden>Abrir ubicación en Google Maps</a>
+            </div>
+            <div class="detalle-item full-width"><label>Dirección Física o Referencia</label><p id="modal-det-direccion" class="detalle-box">-</p></div>
+            <div class="detalle-item full-width"><label>Descripción / Servicios que ofrece</label><p id="modal-det-descripcion" class="detalle-box">-</p></div>
+        </div>
+
+        <div class="modal-actions-footer" id="modal-det-acciones"></div>
+    </div>
+</div>
+
+<script th:src="@{/js/admin/admin-core.js}"></script>
+<script th:src="@{/js/admin/solicitudes.js}"></script>
+</body>
+</html>

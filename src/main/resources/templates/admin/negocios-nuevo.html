@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TurisMap Admin — Agregar Negocio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/admin/admin-pro.css}">
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+</head>
+<body class="admin-page">
+
+<div class="admin-layout">
+    <!-- Sidebar reutilizable -->
+    <aside th:replace="~{fragments/admin-sidebar :: sidebar('negocios-nuevo')}"></aside>
+
+    <!-- Contenido Principal -->
+    <main class="main-content">
+        <div class="content-header">
+            <div>
+                <span class="page-kicker">Directorio Turístico</span>
+                <h1 class="page-title">Registrar en Directorio</h1>
+                <p class="page-subtitle">Añade nuevos atractivos, hoteles o restaurantes a la Ruta de las Flores.</p>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <a th:href="@{/templates/admin/negocios}" class="btn-secondary">Ver Registrados</a>
+                <button type="button" class="btn-secondary" id="btn-cargar-solicitud" onclick="abrirModalSolicitudesAprobadas()">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 8px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                    Cargar desde Solicitud
+                    <span class="badge-counter" id="badge-solicitudes-pendientes" style="display: none; margin-left: 8px; background: #4F46E5; color: white; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 700;">0</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="workspace-split">
+            <!-- COLUMNA IZQUIERDA: FORMULARIO MODULAR -->
+            <form id="formAgregarNegocio" class="form-stack">
+                <input type="hidden" id="comercio-id" value="">
+                <input type="hidden" id="solicitud-id" value="">
+
+                <!-- Bloque 1: Identidad -->
+                <div class="form-card">
+                    <div class="section-title">1. Identidad del Establecimiento</div>
+                    <div class="form-grid">
+                        <div class="form-group span-2">
+                            <label for="nombre">Nombre del Establecimiento *</label>
+                            <input type="text" id="nombre" placeholder="Ej. Café de la Abuela" required>
+                        </div>
+
+                        <div class="form-group span-2">
+                            <label for="municipio">Municipio *</label>
+                            <select id="municipio" required>
+                                <option value="">Selecciona ubicación...</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group span-2">
+                            <label for="tipo">Categoría *</label>
+                            <select id="tipo" required>
+                                <option value="">Selecciona una...</option>
+                                <option value="Cafetería / Bar">Cafetería / Bar</option>
+                                <option value="Restaurante / Comida Típica">Restaurante / Comida Típica</option>
+                                <option value="Hostal / Hotel / Cabañas">Hostal / Hotel / Cabañas</option>
+                                <option value="Atractivo Natural / Cascada">Atractivo Natural / Cascada</option>
+                                <option value="Artesanías / Souvenirs">Artesanías / Souvenirs</option>
+                                <option value="Tours / Aventura">Tours / Aventura</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group span-2">
+                            <label for="llamativo">Cosas Llamativas (Separadas por coma)</label>
+                            <input type="text" id="llamativo" placeholder="Ej. Vista a la montaña, Música en vivo">
+                        </div>
+
+                        <div class="form-group span-4">
+                            <label for="descripcion">Descripción General *</label>
+                            <textarea id="descripcion" rows="3" placeholder="Describe el ambiente y qué ofrece el lugar a los turistas..."></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bloque 2: Contacto y GPS -->
+                <div class="form-card">
+                    <div class="section-title">2. Datos de Contacto y Ubicación GPS</div>
+                    <div class="form-grid">
+                        <div class="form-group span-2">
+                            <label for="direccion">Dirección Física *</label>
+                            <input type="text" id="direccion" placeholder="Ej. 2da Avenida Norte, Barrio El Centro">
+                        </div>
+
+                        <div class="form-group span-2">
+                            <label for="telefono">Teléfono de Contacto *</label>
+                            <input type="tel" id="telefono" placeholder="Ej. 7000-0000">
+                        </div>
+
+                        <div class="form-group span-2">
+                            <label for="latitud">Latitud GPS (Requerida para la App) *</label>
+                            <input type="number" step="any" id="latitud" placeholder="Ej. 13.8705" required>
+                        </div>
+
+                        <div class="form-group span-2">
+                            <label for="longitud">Longitud GPS (Requerida para la App) *</label>
+                            <input type="number" step="any" id="longitud" placeholder="Ej. -89.8465" required>
+                        </div>
+
+                        <div class="form-group span-2">
+                            <label for="sitioWeb">Sitio Web / Red Social</label>
+                            <input type="url" id="sitioWeb" placeholder="Ej. https://instagram.com/minegocio">
+                        </div>
+
+                        <div class="form-group span-1">
+                            <label for="horario">Horario de Atención</label>
+                            <input type="text" id="horario" placeholder="Ej. 8am - 6pm">
+                        </div>
+
+                        <div class="form-group span-1">
+                            <label for="precioDesde">Precio Desde ($)</label>
+                            <input type="number" step="0.25" id="precioDesde" placeholder="Ej. 2.50">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bloque 3: Propietario y Multimedia -->
+                <div class="form-card">
+                    <div class="section-title">3. Propietario, Plan y Galería</div>
+                    <div class="form-grid">
+                        <div class="form-group span-2">
+                            <label for="propietarioUid">UID Propietario (Firebase)</label>
+                            <input type="text" id="propietarioUid" placeholder="ID de usuario opcional">
+                        </div>
+
+                        <div class="form-group span-2">
+                            <label for="plan">Plan del Negocio *</label>
+                            <select id="plan" required>
+                                <option value="">Selecciona plan...</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group span-4">
+                            <label>Fotografías del Establecimiento</label>
+                            <div id="dropzone" class="dropzone-box">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                                <p>Haz clic o arrastra las fotos de tu local aquí</p>
+                                <small>Formatos JPG, PNG o WebP (hasta 10 MB c/u)</small>
+                                <input type="file" id="input-fotos" multiple accept="image/*" style="display:none;">
+                            </div>
+
+                            <div class="url-directa-box">
+                                <label for="adminInputUrlDirecta">O agregar imagen mediante URL directa:</label>
+                                <div class="input-btn-group">
+                                    <input type="url" id="adminInputUrlDirecta" placeholder="https://ejemplo.com/foto.jpg">
+                                    <button type="button" id="btnAdminAgregarUrl" class="btn-secondary">Añadir a la lista</button>
+                                </div>
+                            </div>
+
+                            <div id="contenedor-miniaturas" class="miniaturas-grid"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-actions-bar">
+                    <button type="button" id="btn-cancelar-comercio" class="btn-secondary" style="display:none;" onclick="cancelarEdicionComercio()">Cancelar Edición</button>
+                    <button type="submit" id="btn-submit-comercio" class="btn-primary">Guardar y Publicar</button>
+                </div>
+            </form>
+
+            <!-- COLUMNA DERECHA: VISTA PREVIA REACTIVA FIJA -->
+            <div class="preview-section-container">
+                <span class="preview-section-label">VISTA PREVIA EN VIVO (APP TURISMAP)</span>
+
+                <div class="card-preview-mockup">
+                    <div class="preview-media-wrapper">
+                        <span id="prev-categoria" class="badge-preview-cat">Categoría</span>
+                        <img id="prev-imagen" src="https://placehold.co/400x220?text=Sin+Imagen" alt="Vista previa">
+                    </div>
+
+                    <div class="preview-body-content">
+                        <div class="preview-title-row">
+                            <h4 id="prev-nombre">Nombre del Establecimiento</h4>
+                            <span class="preview-rating"><i data-lucide="star" style="width:13px;height:13px;"></i> 5.0</span>
+                        </div>
+
+                        <p class="preview-muni-row">
+                            <i data-lucide="map-pin" style="width:14px;height:14px;"></i> <span id="prev-municipio">Municipio seleccionado</span>
+                        </p>
+
+                        <p id="prev-descripcion" class="preview-desc-text">
+                            Aquí se mostrará la descripción del negocio tal como la leerá el turista...
+                        </p>
+
+                        <div id="prev-llamativo" class="preview-tags-row">
+                            <span class="preview-tag-pill">Vista panorámica</span>
+                        </div>
+
+                        <div class="preview-footer-row">
+                            <div>
+                                <small class="preview-price-label">Precio sugerido</small>
+                                <strong id="prev-precio" class="preview-price-val">Desde $0.00</strong>
+                            </div>
+                            <button type="button" class="btn-preview-map">Ver en Mapa</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- MODAL: SELECCIONAR SOLICITUD APROBADA -->
+<div class="modal-overlay" id="modal-solicitudes-aprobadas">
+    <div class="modal-card" style="background: #FFFFFF; border-radius: 18px; max-width: 680px; width: 90%; max-height: 80vh; display: flex; flex-direction: column; overflow: hidden;">
+        <div style="padding: 20px 24px; background: #0F172A; color: #FFFFFF; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <h3 style="font-size: 18px; font-weight: 800; margin: 0;">Solicitudes Aprobadas Pendientes</h3>
+                <small style="font-size: 12px; color: #94A3B8;">Selecciona una solicitud para cargar sus datos en el formulario</small>
+            </div>
+            <button type="button" onclick="cerrarModalSolicitudesAprobadas()" style="background: none; border: none; color: #94A3B8; font-size: 24px; cursor: pointer; line-height: 1;">&times;</button>
+        </div>
+
+        <div id="lista-solicitudes-aprobadas" style="padding: 20px 24px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 12px; background: #F8FAFC;">
+            <p style="color: #64748B; text-align: center; padding: 40px 0;">Cargando solicitudes...</p>
+        </div>
+
+        <div style="padding: 14px 24px; background: #FFFFFF; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end;">
+            <button type="button" class="btn-secondary" onclick="cerrarModalSolicitudesAprobadas()">Cancelar</button>
+        </div>
+    </div>
+</div>
+
+<script th:src="@{/js/admin/admin-core.js}"></script>
+<script th:src="@{/js/admin/negocios-nuevo.js}"></script>
+</body>
+</html>

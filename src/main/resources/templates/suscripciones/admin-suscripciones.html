@@ -1,11 +1,78 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TurisMap Admin — Suscripciones</title>
     <link rel="stylesheet" href="/css/suscripciones/suscripciones.css" />
     <style>
+        /* Compatibilidad del fragmento admin-sidebar con suscripciones.css */
+        .sidebar-brand {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+            padding-bottom: 18px;
+            margin-bottom: 14px;
+        }
+        .brand-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 11px;
+            background: rgba(99, 102, 241, 0.18);
+            color: #818cf8;
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+        }
+        .brand-text small {
+            font-size: 0.66rem;
+            letter-spacing: 0.1em;
+            color: #818cf8;
+            font-weight: 700;
+            display: block;
+        }
+        .nav-item, .nav-group-header, .nav-subitem {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            width: 100%;
+            padding: 11px 14px;
+            border-radius: 11px;
+            color: #cbd5e1;
+            text-decoration: none;
+            background: transparent;
+            border: none;
+            font-family: inherit;
+            font-size: 0.87rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            text-align: left;
+        }
+        .nav-group-header { justify-content: space-between; }
+        .nav-group-title { display: flex; align-items: center; gap: 11px; }
+        .nav-chevron { transition: transform 0.2s ease; opacity: 0.75; }
+        .nav-group-header.open .nav-chevron { transform: rotate(180deg); }
+        .nav-group-content { display: none; flex-direction: column; gap: 4px; padding: 5px 0 4px 14px; }
+        .nav-group-content.open { display: flex; }
+        .nav-item:hover, .nav-group-header:hover, .nav-subitem:hover {
+            background: rgba(255, 255, 255, 0.06);
+            color: #ffffff;
+        }
+        .nav-item.active, .nav-subitem.active {
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            color: #ffffff;
+            font-weight: 600;
+            box-shadow: 0 8px 20px rgba(99, 102, 241, 0.32);
+        }
+        .btn-logout {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            width: 100%;
+            cursor: pointer;
+            font-family: inherit;
+        }
+
         /* Estilos del acordeón integrado en fila y mini-tarjetas de negocios */
         .single-biz-inline {
             display: inline-flex;
@@ -18,20 +85,9 @@
             font-size: 0.84rem;
             color: var(--text-main);
         }
-        .status-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            flex-shrink: 0;
-        }
-        .status-dot.on {
-            background: #10b981;
-            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
-        }
-        .status-dot.off {
-            background: #ef4444;
-            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
-        }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+        .status-dot.on { background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18); }
+        .status-dot.off { background: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15); }
         .btn-mini-toggle {
             border: none;
             background: transparent;
@@ -43,9 +99,7 @@
             border-radius: 6px;
             transition: background 0.15s ease;
         }
-        .btn-mini-toggle:hover {
-            background: rgba(99, 102, 241, 0.12);
-        }
+        .btn-mini-toggle:hover { background: rgba(99, 102, 241, 0.12); }
 
         .accordion-trigger-pill {
             display: inline-flex;
@@ -61,38 +115,15 @@
             cursor: pointer;
             transition: all 0.2s ease;
         }
-        .accordion-trigger-pill:hover {
-            background: rgba(99, 102, 241, 0.14);
-            transform: translateY(-1px);
-        }
-        .accordion-trigger-pill.expanded {
-            background: var(--indigo);
-            color: #ffffff;
-            border-color: var(--indigo);
-        }
-        .accordion-trigger-pill .chevron {
-            display: inline-block;
-            transition: transform 0.25s ease;
-            font-size: 0.75rem;
-        }
-        .accordion-trigger-pill.expanded .chevron {
-            transform: rotate(180deg);
-        }
+        .accordion-trigger-pill:hover { background: rgba(99, 102, 241, 0.14); transform: translateY(-1px); }
+        .accordion-trigger-pill.expanded { background: var(--indigo); color: #ffffff; border-color: var(--indigo); }
+        .accordion-trigger-pill .chevron { display: inline-block; transition: transform 0.25s ease; font-size: 0.75rem; }
+        .accordion-trigger-pill.expanded .chevron { transform: rotate(180deg); }
 
-        tr.fila-principal.row-expanded {
-            background: #f8faff;
-        }
-        tr.accordion-row {
-            display: none;
-            background: #f8faff;
-        }
-        tr.accordion-row.open {
-            display: table-row;
-        }
-        tr.accordion-row > td {
-            padding: 0 18px 18px 18px !important;
-            border-bottom: 1px solid var(--border-card);
-        }
+        tr.fila-principal.row-expanded { background: #f8faff; }
+        tr.accordion-row { display: none; background: #f8faff; }
+        tr.accordion-row.open { display: table-row; }
+        tr.accordion-row > td { padding: 0 18px 18px 18px !important; border-bottom: 1px solid var(--border-card); }
 
         .accordion-tray {
             background: #ffffff;
@@ -138,21 +169,10 @@
             gap: 10px;
             transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
         }
-        .biz-mini-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
-        }
-        .biz-mini-card.paused {
-            border-left-color: #ef4444;
-            background: #fffafa;
-        }
+        .biz-mini-card:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(15, 23, 42, 0.06); }
+        .biz-mini-card.paused { border-left-color: #ef4444; background: #fffafa; }
 
-        .biz-card-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            gap: 8px;
-        }
+        .biz-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
         .biz-index-tag {
             font-size: 0.7rem;
             font-weight: 700;
@@ -161,13 +181,7 @@
             padding: 2px 7px;
             border-radius: 999px;
         }
-        .biz-card-meta {
-            font-size: 0.79rem;
-            color: var(--text-muted);
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
+        .biz-card-meta { font-size: 0.79rem; color: var(--text-muted); display: flex; flex-direction: column; gap: 4px; }
         .biz-card-footer {
             display: flex;
             justify-content: space-between;
@@ -187,11 +201,7 @@
             color: var(--text-main);
             transition: all 0.15s ease;
         }
-        .btn-card-action:hover {
-            border-color: var(--indigo);
-            color: var(--indigo);
-            background: rgba(99, 102, 241, 0.06);
-        }
+        .btn-card-action:hover { border-color: var(--indigo); color: var(--indigo); background: rgba(99, 102, 241, 0.06); }
 
         .toast-flotante {
             position: fixed;
@@ -210,45 +220,17 @@
             pointer-events: none;
             transition: all 0.22s ease;
         }
-        .toast-flotante.show {
-            opacity: 1;
-            transform: translateY(0);
-        }
+        .toast-flotante.show { opacity: 1; transform: translateY(0); }
     </style>
 </head>
 <body>
-<!-- Sidebar Administración -->
-<aside class="sidebar">
-    <div>
-        <div class="sidebar-brand">
-            <div class="brand-pin">
-                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>
-            </div>
-            <div class="brand-text">
-                <h2>TurisMap</h2>
-                <span>Administración</span>
-            </div>
-        </div>
-
-        <nav class="sidebar-nav">
-            <a href="/admin/dashboard" class="nav-link"><span>Dashboard BI</span></a>
-            <a href="/admin" class="nav-link"><span>Gestionar Negocios</span></a>
-            <a href="/admin" class="nav-link"><span>Gestionar Pueblos</span></a>
-            <a href="/admin" class="nav-link"><span>Usuarios y Roles</span></a>
-            <a href="/admin" class="nav-link"><span>Solicitudes de Planes</span></a>
-            <a href="/suscripciones/admin" class="nav-link active"><span>Suscripciones</span></a>
-        </nav>
-    </div>
-
-    <div class="sidebar-footer">
-        <a href="/login" class="btn-logout">Cerrar Sesión</a>
-    </div>
-</aside>
+<!-- Sidebar Administración Unificado -->
+<aside th:replace="~{fragments/admin-sidebar :: sidebar('suscripciones')}"></aside>
 
 <!-- Contenido Principal -->
 <main class="main-wrapper">
     <div class="top-bar">
-        <a href="/admin" class="btn-back">← Regresar a la vista principal</a>
+        <a th:href="@{/admin/negocios}" class="btn-back">← Ir a Negocios Registrados</a>
         <div style="display: flex; gap: 10px;">
             <button type="button" id="btn-abrir-asignar" class="btn btn-primary btn-sm">+ Asignar Suscripción</button>
         </div>
@@ -372,6 +354,7 @@
             Marcar como vencida
         </button>
     </div>
+
 </aside>
 
 <!-- Plantilla de fila principal -->
@@ -390,8 +373,8 @@
             <button type="button" class="btn btn-soft btn-sm" data-action="revisar">Gestionar</button>
         </td>
     </tr>
-
 </template>
+
 <!-- Modal Admin: Advertencia de confirmación para pausar o activar comercio -->
 <div id="modal-confirmar-comercio" class="modal-backdrop">
     <div class="modal-card" style="max-width: 440px;">
@@ -414,6 +397,7 @@
 
 <div id="toast-admin" class="toast-flotante"></div>
 
+<script th:src="@{/js/admin/admin-core.js}"></script>
 <script src="/js/suscripciones-ui.js"></script>
 </body>
-</html>
+</html>x

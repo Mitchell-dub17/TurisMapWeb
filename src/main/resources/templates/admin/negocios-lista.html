@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TurisMap Admin — Negocios Registrados</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/admin/admin-pro.css}">
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+</head>
+<body class="admin-page">
+<div class="admin-layout">
+    <aside th:replace="~{fragments/admin-sidebar :: sidebar('negocios-lista')}"></aside>
+
+    <main class="main-content">
+        <div class="content-header">
+            <div>
+                <span class="page-kicker">Catálogo Activo</span>
+                <h1 class="page-title">Negocios Registrados</h1>
+                <p class="page-subtitle">Administra los establecimientos guardados en Firestore para la aplicación móvil.</p>
+            </div>
+            <a th:href="@{/admin/negocios/nuevo}" class="btn-primary">+ Agregar Negocio</a>
+        </div>
+
+        <div class="kpi-grid">
+            <div class="kpi-card" onclick="filtrarComercios('TODOS')">
+                <div><span class="kpi-label">Total Comercios</span><h3 class="kpi-value" id="kpi-com-total">0</h3></div>
+                <div class="kpi-icon"><i data-lucide="store"></i></div>
+            </div>
+            <div class="kpi-card kpi-approved" onclick="filtrarComercios('publicado')">
+                <div><span class="kpi-label">Publicados en App</span><h3 class="kpi-value" id="kpi-com-publicados">0</h3></div>
+                <div class="kpi-icon"><i data-lucide="check-circle-2"></i></div>
+            </div>
+            <div class="kpi-card kpi-pending" onclick="filtrarComercios('pendiente')">
+                <div><span class="kpi-label">Sin Publicar</span><h3 class="kpi-value" id="kpi-com-pendientes">0</h3></div>
+                <div class="kpi-icon"><i data-lucide="clock"></i></div>
+            </div>
+        </div>
+
+        <div class="toolbar-card">
+            <div class="search-box-pro">
+                <span><i data-lucide="search"></i></span>
+                <input type="text" id="input-buscar-comercio" placeholder="Buscar por nombre, categoría o dirección...">
+            </div>
+            <div class="filter-pills">
+                <button type="button" class="pill-btn active" data-filtro="TODOS" onclick="filtrarComercios('TODOS')">Todos</button>
+                <button type="button" class="pill-btn" data-filtro="publicado" onclick="filtrarComercios('publicado')">Publicados</button>
+                <button type="button" class="pill-btn" data-filtro="pendiente" onclick="filtrarComercios('pendiente')">Sin publicar</button>
+            </div>
+        </div>
+
+        <div class="table-card-pro">
+            <div class="table-responsive">
+                <table class="solicitudes-table">
+                    <thead>
+                    <tr>
+                        <th>ESTABLECIMIENTO</th>
+                        <th>CATEGORÍA</th>
+                        <th>ESTADO</th>
+                        <th style="text-align: right;">ACCIONES</th>
+                    </tr>
+                    </thead>
+                    <tbody id="tabla-comercios-body">
+                    <tr><td colspan="4" style="text-align:center; padding:36px; color:#64748B;">Cargando comercios...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script th:src="@{/js/admin/admin-core.js}"></script>
+<script th:src="@{/js/admin/negocios-lista.js}"></script>
+</body>
+</html>

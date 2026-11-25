@@ -38,21 +38,50 @@ public class WebController {
         return "redirect:/login?tab=register";
     }
 
-    // Vista del panel de administración
+    // =========================================================================
+    // VISTAS MODULARES DEL PANEL DE ADMINISTRACIÓN
+    // =========================================================================
     @GetMapping("/admin")
     public String admin() {
-        return "admin";
+        return "redirect:/admin/negocios/nuevo";
     }
 
-    // Vista del portal exclusivo para clientes con plan Socio o Premium
-    @GetMapping("/portal-cliente")
-    public String portalCliente() {
-        return "portal-cliente";
+    @GetMapping("/admin/negocios/nuevo")
+    public String vistaAgregarNegocio() {
+        return "admin/negocios-nuevo";
     }
-    
+
+    @GetMapping("/admin/negocios")
+    public String vistaListaNegocios() {
+        return "admin/negocios-lista";
+    }
+
+    @GetMapping("/admin/pueblos")
+    public String vistaPueblos() {
+        return "admin/pueblos";
+    }
+
+    @GetMapping("/admin/usuarios")
+    public String vistaUsuarios() {
+        return "admin/usuarios";
+    }
+
+    @GetMapping("/admin/solicitudes")
+    public String vistaSolicitudes() {
+        return "admin/solicitudes";
+    }
+
     @GetMapping("/admin/dashboard")
     public String verDashboardAdmin() {
         return "dashboard-admin";
+    }
+
+    // =========================================================================
+    // PORTAL DE CLIENTES
+    // =========================================================================
+    @GetMapping("/portal-cliente")
+    public String portalCliente() {
+        return "portal-cliente";
     }
 
     @GetMapping("/portal-cliente/dashboard")
