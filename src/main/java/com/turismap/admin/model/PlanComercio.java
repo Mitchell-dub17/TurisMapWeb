@@ -21,4 +21,5 @@ public class PlanComercio {
     private String periodicidad;
     private Integer orden;
     private Boolean activo;
+    private Boolean accesoPanel;
 }

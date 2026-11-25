@@ -80,16 +80,20 @@ public class SecurityConfig {
 
                         // 6. Consultas públicas de lugares y reseñas para la web y app
                         .requestMatchers(HttpMethod.GET, "/api/lugares", "/api/lugares/**", "/api/resenas/destino/**", "/api/resenas/*").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/solicitudes/planes").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/solicitudes/planes", "/api/suscripciones/planes").permitAll()
 
-                        // 7. API Administrativa exclusiva
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                                // 7. API Administrativa exclusiva
+                                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.GET, "/api/suscripciones").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.POST, "/api/suscripciones/asignar").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.PUT, "/api/suscripciones/**").hasRole("ADMIN")
 
-                        // ==============================================================
-                        // REGLAS 1 Y 2: Solo roles ADMIN y CLIENTE acceden a la gestión
-                        // Los que tienen plan Básico o rol VIAJERO son rechazados aquí
-                        // ==============================================================
-                        .requestMatchers("/api/archivos/**").hasAnyRole("ADMIN", "CLIENTE")
+                // ==============================================================
+                // REGLAS 1 Y 2: Solo roles ADMIN y CLIENTE acceden a la gestión
+                 // Los que tienen plan Básico o rol VIAJERO son rechazados aquí
+                  // ==============================================================
+                                .requestMatchers("/api/archivos/**").hasAnyRole("ADMIN", "CLIENTE")
+                                .requestMatchers("/api/suscripciones/cliente/**", "/api/suscripciones/solicitar").hasAnyRole("ADMIN", "CLIENTE")
 
                         // Todo lo demás requiere autenticación válida
                         .anyRequest().authenticated()
