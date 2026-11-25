@@ -8,6 +8,7 @@ import com.google.cloud.firestore.Firestore;
 import com.google.cloud.firestore.QueryDocumentSnapshot;
 import com.google.cloud.firestore.QuerySnapshot;
 import com.google.firebase.cloud.FirestoreClient;
+import com.turismap.admin.model.NegocioResumen;
 import com.turismap.admin.model.PlanComercio;
 import com.turismap.admin.model.Suscripcion;
 import org.springframework.stereotype.Service;
@@ -17,9 +18,12 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 
 @Service
@@ -29,6 +33,7 @@ public class SuscripcionFirestoreService {
     private static final String COL_PLANES = "planes_comercio";
     private static final String COL_COMERCIOS = "comercios";
     private static final String COL_USUARIOS = "usuarios";
+    private static final String COL_SOLICITUDES = "solicitudes_comercio";
 
     private Firestore getDb() {
         return FirestoreClient.getFirestore();
@@ -70,56 +75,323 @@ public class SuscripcionFirestoreService {
         return planes;
     }
 
-    public List<Suscripcion> listarTodasSuscripciones() throws ExecutionException, InterruptedException {
+    public List<Object> listarClientesDisponibles() throws ExecutionException, InterruptedException {
         Firestore db = getDb();
-        QuerySnapshot snap = db.collection(COL_SUSCRIPCIONES).get().get();
-        List<Suscripcion> lista = new ArrayList<>();
+        QuerySnapshot snap = db.collection(COL_USUARIOS).get().get();
+        List<Object> usuarios = new ArrayList<>();
+
         for (QueryDocumentSnapshot doc : snap.getDocuments()) {
-            lista.add(mapearSuscripcion(doc));
+            Map<String, Object> u = new HashMap<>();
+            u.put("uid", doc.getId());
+            u.put("nombre", obtenerNombreUsuario(doc, doc.getId()));
+            u.put("correo", obtenerCorreoUsuario(doc));
+            u.put("rol", doc.getString("rol"));
+            usuarios.add(u);
         }
-        return lista;
+        return usuarios;
     }
 
-    public Map<String, Object> obtenerDetalleCliente(String uidCliente) throws ExecutionException, InterruptedException {
+    public List<Suscripcion> listarTodasSuscripciones() throws ExecutionException, InterruptedException {
+        Firestore db = getDb();
+
+        Map<String, PlanComercio> planesMap = new HashMap<>();
+        for (PlanComercio p : listarPlanes()) {
+            planesMap.put(p.getId(), p);
+        }
+
+        Map<String, DocumentSnapshot> usuariosMap = new HashMap<>();
+        for (QueryDocumentSnapshot u : db.collection(COL_USUARIOS).get().get().getDocuments()) {
+            usuariosMap.put(u.getId(), u);
+        }
+
+        Map<String, DocumentSnapshot> solicitudesMap = new HashMap<>();
+        for (QueryDocumentSnapshot sol : db.collection(COL_SOLICITUDES).get().get().getDocuments()) {
+            String uidSol = extraerUidPropietario(sol);
+            if (uidSol != null && !uidSol.isBlank()) {
+                solicitudesMap.put(uidSol, sol);
+            }
+        }
+
+        Map<String, List<QueryDocumentSnapshot>> comerciosPorOwner = new HashMap<>();
+        for (QueryDocumentSnapshot c : db.collection(COL_COMERCIOS).get().get().getDocuments()) {
+            String ownerKey = extraerUidPropietario(c);
+            if (ownerKey == null || ownerKey.isBlank()) {
+                ownerKey = "sin_propietario_" + c.getId();
+            }
+            comerciosPorOwner.computeIfAbsent(ownerKey, k -> new ArrayList<>()).add(c);
+        }
+
+        List<Suscripcion> resultado = new ArrayList<>();
+        Set<String> ownersYaListados = new HashSet<>();
+
+        for (QueryDocumentSnapshot doc : db.collection(COL_SUSCRIPCIONES).get().get().getDocuments()) {
+            Suscripcion sub = mapearSuscripcion(doc);
+            String uid = sub.getUidCliente();
+
+            if (uid != null && !uid.isBlank()) {
+                ownersYaListados.add(uid);
+
+                DocumentSnapshot userDoc = usuariosMap.get(uid);
+                if (userDoc != null) {
+                    if (sub.getNombreCliente() == null || sub.getNombreCliente().isBlank() || sub.getNombreCliente().equals(uid)) {
+                        sub.setNombreCliente(obtenerNombreUsuario(userDoc, uid));
+                    }
+                    if (sub.getCorreoCliente() == null || sub.getCorreoCliente().isBlank()) {
+                        sub.setCorreoCliente(obtenerCorreoUsuario(userDoc));
+                    }
+                }
+
+                List<QueryDocumentSnapshot> susComercios = comerciosPorOwner.getOrDefault(uid, new ArrayList<>());
+                List<String> nombres = new ArrayList<>();
+                List<NegocioResumen> detalles = new ArrayList<>();
+                for (QueryDocumentSnapshot c : susComercios) {
+                    String nom = c.getString("nombre");
+                    nombres.add(nom != null && !nom.isBlank() ? nom : "Comercio");
+                    detalles.add(mapearDetalleNegocio(c, sub.getFechaVencimientoTexto(), sub.getDiasRestantes()));
+                }
+                sub.setCantidadNegocios(nombres.size());
+                sub.setNombresNegocios(nombres);
+                sub.setDetallesNegocios(detalles);
+            }
+            resultado.add(sub);
+        }
+
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ZoneId.of("America/El_Salvador"));
+
+        for (Map.Entry<String, List<QueryDocumentSnapshot>> entry : comerciosPorOwner.entrySet()) {
+            String ownerUid = entry.getKey();
+            if (ownersYaListados.contains(ownerUid)) {
+                continue;
+            }
+
+            List<QueryDocumentSnapshot> negocios = entry.getValue();
+            List<String> nombresNegocios = new ArrayList<>();
+            boolean algunPublicado = false;
+            String planDetectado = null;
+            Instant fechaBaseNegocio = null;
+
+            for (QueryDocumentSnapshot c : negocios) {
+                String nom = c.getString("nombre");
+                nombresNegocios.add(nom != null && !nom.isBlank() ? nom : "Comercio");
+
+                if (estaDocumentoActivo(c)) {
+                    algunPublicado = true;
+                }
+                if (planDetectado == null) {
+                    planDetectado = extraerPlanId(c);
+                }
+                Instant fechaDoc = extraerFechaBase(c);
+                if (fechaDoc != null && (fechaBaseNegocio == null || fechaDoc.isAfter(fechaBaseNegocio))) {
+                    fechaBaseNegocio = fechaDoc;
+                }
+            }
+
+            DocumentSnapshot userDoc = usuariosMap.get(ownerUid);
+            if (userDoc != null) {
+                if (planDetectado == null) {
+                    planDetectado = extraerPlanId(userDoc);
+                }
+                if (estaDocumentoActivo(userDoc) && Boolean.TRUE.equals(userDoc.getBoolean("accesoPanel"))) {
+                    algunPublicado = true;
+                }
+                if (fechaBaseNegocio == null) {
+                    fechaBaseNegocio = extraerFechaBase(userDoc);
+                }
+            }
+
+            DocumentSnapshot solDoc = solicitudesMap.get(ownerUid);
+            if (solDoc != null) {
+                if (planDetectado == null) {
+                    planDetectado = extraerPlanId(solDoc);
+                }
+                if (fechaBaseNegocio == null) {
+                    fechaBaseNegocio = extraerFechaBase(solDoc);
+                }
+            }
+
+            String nombreCliente = userDoc != null
+                    ? obtenerNombreUsuario(userDoc, ownerUid)
+                    : (nombresNegocios.isEmpty() ? "Propietario" : "Propietario de " + nombresNegocios.get(0));
+            String correoCliente = userDoc != null ? obtenerCorreoUsuario(userDoc) : "";
+
+            PlanComercio planInfo = planDetectado != null ? planesMap.get(planDetectado) : null;
+            String planIdFinal = planInfo != null ? planInfo.getId() : "sin_plan";
+            String nombrePlanFinal = planInfo != null ? planInfo.getNombre() : "Sin plan asignado";
+            double precioFinal = planInfo != null && planInfo.getPrecio() != null ? planInfo.getPrecio() : 0.0;
+            boolean accesoPanelFinal = planInfo != null && Boolean.TRUE.equals(planInfo.getAccesoPanel());
+
+            String estadoInicial = algunPublicado ? "ACTIVA" : "PENDIENTE_PAGO";
+            String estadoVisual = estadoInicial;
+            String inicioTexto = null;
+            String vencimientoTexto = "Sin fecha";
+            long diasRestantes = 0L;
+
+            if (fechaBaseNegocio != null) {
+                Instant vencimiento = fechaBaseNegocio.plus(30, ChronoUnit.DAYS);
+                inicioTexto = fmt.format(fechaBaseNegocio);
+                vencimientoTexto = fmt.format(vencimiento);
+                diasRestantes = Math.max(0L, ChronoUnit.DAYS.between(Instant.now(), vencimiento));
+
+                if ("ACTIVA".equals(estadoInicial)) {
+                    if (diasRestantes == 0) {
+                        estadoVisual = "VENCIDA";
+                    } else if (diasRestantes <= 7) {
+                        estadoVisual = "POR_VENCER";
+                    }
+                }
+            }
+
+            List<NegocioResumen> detallesNegocios = new ArrayList<>();
+            for (QueryDocumentSnapshot c : negocios) {
+                detallesNegocios.add(mapearDetalleNegocio(c, vencimientoTexto, diasRestantes));
+            }
+
+            Suscripcion autoSub = Suscripcion.builder()
+                    .id("auto_" + ownerUid)
+                    .uidCliente(ownerUid)
+                    .nombreCliente(nombreCliente)
+                    .correoCliente(correoCliente)
+                    .planId(planIdFinal)
+                    .nombrePlan(nombrePlanFinal)
+                    .precio(precioFinal)
+                    .accesoPanel(accesoPanelFinal)
+                    .estado(estadoInicial)
+                    .estadoVisual(estadoVisual)
+                    .fechaInicioTexto(inicioTexto)
+                    .fechaVencimientoTexto(vencimientoTexto)
+                    .diasRestantes(diasRestantes)
+                    .cantidadNegocios(nombresNegocios.size())
+                    .nombresNegocios(nombresNegocios)
+                    .detallesNegocios(detallesNegocios)
+                    .historialPagos(new ArrayList<>())
+                    .build();
+
+            resultado.add(autoSub);
+        }
+
+        return resultado;
+    }
+
+    public void actualizarEstadoComercioIndividual(String comercioId, boolean activo)
+            throws ExecutionException, InterruptedException {
+        Firestore db = getDb();
+        DocumentReference docRef = db.collection(COL_COMERCIOS).document(comercioId);
+        DocumentSnapshot snap = docRef.get().get();
+        if (!snap.exists()) {
+            throw new IllegalArgumentException("Comercio no encontrado: " + comercioId);
+        }
+
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("activo", activo);
+        updates.put("visible", activo);
+
+        if (snap.contains("publicado")) {
+            updates.put("publicado", activo);
+        }
+        if (snap.contains("aprobado")) {
+            updates.put("aprobado", activo);
+        }
+
+        String estadoActual = snap.getString("estado");
+        if (estadoActual != null) {
+            if (!activo) {
+                if (!"PAUSADO".equalsIgnoreCase(estadoActual)) {
+                    updates.put("estadoAnterior", estadoActual);
+                }
+                updates.put("estado", "PAUSADO");
+            } else {
+                String restaurar = snap.getString("estadoAnterior");
+                if (restaurar == null || restaurar.isBlank() || "PAUSADO".equalsIgnoreCase(restaurar)) {
+                    restaurar = detectarEstadoActivoEnColeccion(db);
+                }
+                updates.put("estado", restaurar);
+                updates.put("estadoAnterior", FieldValue.delete());
+            }
+        }
+
+        docRef.update(updates).get();
+    }
+
+    private String detectarEstadoActivoEnColeccion(Firestore db) throws ExecutionException, InterruptedException {
+        QuerySnapshot activos = db.collection(COL_COMERCIOS)
+                .whereEqualTo("activo", true)
+                .limit(5)
+                .get()
+                .get();
+        for (QueryDocumentSnapshot doc : activos.getDocuments()) {
+            String est = doc.getString("estado");
+            if (est != null && !est.isBlank() && !"PAUSADO".equalsIgnoreCase(est)) {
+                return est;
+            }
+        }
+        return "ACTIVO";
+    }
+    public Map<String, Object> obtenerDetalleCliente(String identificador) throws ExecutionException, InterruptedException {
         Firestore db = getDb();
         Map<String, Object> respuesta = new HashMap<>();
+        String uidReal = resolverUidUsuario(identificador);
 
         QuerySnapshot subSnap = db.collection(COL_SUSCRIPCIONES)
-                .whereEqualTo("uidCliente", uidCliente)
+                .whereEqualTo("uidCliente", uidReal)
                 .limit(1)
                 .get()
                 .get();
 
-        if (!subSnap.isEmpty()) {
-            respuesta.put("suscripcion", mapearSuscripcion(subSnap.getDocuments().get(0)));
-        } else {
-            respuesta.put("suscripcion", null);
-        }
-
         QuerySnapshot comSnap = db.collection(COL_COMERCIOS)
-                .whereEqualTo("uidPropietario", uidCliente)
+                .whereEqualTo("uidPropietario", uidReal)
                 .get()
                 .get();
 
+        Suscripcion sub = !subSnap.isEmpty() ? mapearSuscripcion(subSnap.getDocuments().get(0)) : null;
+        String vencSub = sub != null ? sub.getFechaVencimientoTexto() : "Sin definir";
+        long diasSub = sub != null && sub.getDiasRestantes() != null ? sub.getDiasRestantes() : 0L;
+
         List<Object> comercios = new ArrayList<>();
+        List<String> nombresComercios = new ArrayList<>();
+        List<NegocioResumen> detallesComercios = new ArrayList<>();
         for (QueryDocumentSnapshot doc : comSnap.getDocuments()) {
             Map<String, Object> c = new HashMap<>(doc.getData());
             c.put("id", doc.getId());
             comercios.add(c);
+            String nom = doc.getString("nombre");
+            if (nom != null) {
+                nombresComercios.add(nom);
+            }
+            detallesComercios.add(mapearDetalleNegocio(doc, vencSub, diasSub));
         }
-        respuesta.put("comercios", comercios);
 
+        if (sub != null) {
+            sub.setCantidadNegocios(comercios.size());
+            sub.setNombresNegocios(nombresComercios);
+            sub.setDetallesNegocios(detallesComercios);
+            respuesta.put("suscripcion", sub);
+        } else {
+            respuesta.put("suscripcion", null);
+        }
+
+        respuesta.put("uidResuelto", uidReal);
+        respuesta.put("comercios", comercios);
         return respuesta;
     }
 
     public Suscripcion solicitarSuscripcion(Map<String, Object> payload) throws ExecutionException, InterruptedException {
         Firestore db = getDb();
-        String uidCliente = String.valueOf(payload.get("uidCliente"));
+        String identificador = String.valueOf(payload.get("uidCliente"));
+        String uidCliente = resolverUidUsuario(identificador);
         String planId = String.valueOf(payload.get("planId"));
 
         DocumentSnapshot planDoc = db.collection(COL_PLANES).document(planId).get().get();
         if (!planDoc.exists()) {
             throw new IllegalArgumentException("El plan seleccionado no existe: " + planId);
+        }
+
+        String nombreCliente = String.valueOf(payload.getOrDefault("nombreCliente", "Socio TurisMap"));
+        String correoCliente = String.valueOf(payload.getOrDefault("correoCliente", ""));
+        DocumentSnapshot userDoc = db.collection(COL_USUARIOS).document(uidCliente).get().get();
+        if (userDoc.exists()) {
+            nombreCliente = obtenerNombreUsuario(userDoc, uidCliente);
+            String correoDb = obtenerCorreoUsuario(userDoc);
+            if (!correoDb.isBlank()) correoCliente = correoDb;
         }
 
         String nombrePlan = planDoc.getString("nombre");
@@ -134,8 +406,8 @@ public class SuscripcionFirestoreService {
 
         Map<String, Object> datos = new HashMap<>();
         datos.put("uidCliente", uidCliente);
-        datos.put("nombreCliente", payload.getOrDefault("nombreCliente", "Socio TurisMap"));
-        datos.put("correoCliente", payload.getOrDefault("correoCliente", ""));
+        datos.put("nombreCliente", nombreCliente);
+        datos.put("correoCliente", correoCliente);
         datos.put("planId", planId);
         datos.put("nombrePlan", nombrePlan);
         datos.put("precio", precio);
@@ -160,7 +432,8 @@ public class SuscripcionFirestoreService {
 
     public Suscripcion asignarSuscripcionAdmin(Map<String, Object> payload) throws ExecutionException, InterruptedException {
         Firestore db = getDb();
-        String uidCliente = String.valueOf(payload.get("uidCliente"));
+        String identificador = String.valueOf(payload.get("uidCliente")).trim();
+        String uidCliente = resolverUidUsuario(identificador);
         String planId = String.valueOf(payload.get("planId"));
         String estado = String.valueOf(payload.getOrDefault("estado", "ACTIVA"));
         int dias = Integer.parseInt(String.valueOf(payload.getOrDefault("dias", 30)));
@@ -168,6 +441,14 @@ public class SuscripcionFirestoreService {
         DocumentSnapshot planDoc = db.collection(COL_PLANES).document(planId).get().get();
         if (!planDoc.exists()) {
             throw new IllegalArgumentException("Plan no encontrado: " + planId);
+        }
+
+        String nombreCliente = uidCliente;
+        String correoCliente = "";
+        DocumentSnapshot userDoc = db.collection(COL_USUARIOS).document(uidCliente).get().get();
+        if (userDoc.exists()) {
+            nombreCliente = obtenerNombreUsuario(userDoc, uidCliente);
+            correoCliente = obtenerCorreoUsuario(userDoc);
         }
 
         double precio = leerDoubleSeguro(planDoc, "precio");
@@ -178,8 +459,8 @@ public class SuscripcionFirestoreService {
 
         Map<String, Object> datos = new HashMap<>();
         datos.put("uidCliente", uidCliente);
-        datos.put("nombreCliente", payload.getOrDefault("nombreCliente", uidCliente));
-        datos.put("correoCliente", payload.getOrDefault("correoCliente", ""));
+        datos.put("nombreCliente", nombreCliente);
+        datos.put("correoCliente", correoCliente);
         datos.put("planId", planId);
         datos.put("nombrePlan", planDoc.getString("nombre"));
         datos.put("precio", precio);
@@ -187,17 +468,44 @@ public class SuscripcionFirestoreService {
         datos.put("estado", estado);
         datos.put("fechaInicio", Timestamp.ofTimeSecondsAndNanos(ahora.getEpochSecond(), 0));
         datos.put("fechaVencimiento", Timestamp.ofTimeSecondsAndNanos(vencimiento.getEpochSecond(), 0));
-        datos.put("historialPagos", new ArrayList<>());
 
-        DocumentReference ref = db.collection(COL_SUSCRIPCIONES).add(datos).get();
+        QuerySnapshot existente = db.collection(COL_SUSCRIPCIONES)
+                .whereEqualTo("uidCliente", uidCliente)
+                .limit(1)
+                .get()
+                .get();
+
+        String docId;
+        if (!existente.isEmpty()) {
+            docId = existente.getDocuments().get(0).getId();
+            db.collection(COL_SUSCRIPCIONES).document(docId).update(datos).get();
+        } else {
+            datos.put("historialPagos", new ArrayList<>());
+            DocumentReference ref = db.collection(COL_SUSCRIPCIONES).add(datos).get();
+            docId = ref.getId();
+        }
+
         sincronizarPermisosYComercios(uidCliente, "ACTIVA".equals(estado), accesoPanel);
 
-        DocumentSnapshot guardado = ref.get().get();
+        DocumentSnapshot guardado = db.collection(COL_SUSCRIPCIONES).document(docId).get().get();
         return mapearSuscripcion(guardado);
     }
 
     public void aprobarSuscripcion(String suscripcionId) throws ExecutionException, InterruptedException {
         Firestore db = getDb();
+
+        if (suscripcionId != null && suscripcionId.startsWith("auto_")) {
+            String uidCliente = suscripcionId.substring("auto_".length());
+            String planDetectado = detectarPlanDeCliente(db, uidCliente);
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("uidCliente", uidCliente);
+            payload.put("planId", planDetectado != null ? planDetectado : "socio_turismap");
+            payload.put("estado", "ACTIVA");
+            payload.put("dias", 30);
+            asignarSuscripcionAdmin(payload);
+            return;
+        }
+
         DocumentReference docRef = db.collection(COL_SUSCRIPCIONES).document(suscripcionId);
         DocumentSnapshot snap = docRef.get().get();
 
@@ -234,6 +542,19 @@ public class SuscripcionFirestoreService {
 
     public void actualizarEstado(String suscripcionId, String nuevoEstado) throws ExecutionException, InterruptedException {
         Firestore db = getDb();
+
+        if (suscripcionId != null && suscripcionId.startsWith("auto_")) {
+            String uidCliente = suscripcionId.substring("auto_".length());
+            String planDetectado = detectarPlanDeCliente(db, uidCliente);
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("uidCliente", uidCliente);
+            payload.put("planId", planDetectado != null ? planDetectado : "presencia_basica");
+            payload.put("estado", nuevoEstado);
+            payload.put("dias", 0);
+            asignarSuscripcionAdmin(payload);
+            return;
+        }
+
         DocumentReference docRef = db.collection(COL_SUSCRIPCIONES).document(suscripcionId);
         DocumentSnapshot snap = docRef.get().get();
         if (!snap.exists()) {
@@ -246,6 +567,147 @@ public class SuscripcionFirestoreService {
         boolean accesoPanel = Boolean.TRUE.equals(snap.getBoolean("accesoPanel"));
         boolean esActiva = "ACTIVA".equalsIgnoreCase(nuevoEstado);
         sincronizarPermisosYComercios(uidCliente, esActiva, esActiva && accesoPanel);
+    }
+
+    private String detectarPlanDeCliente(Firestore db, String uidCliente) throws ExecutionException, InterruptedException {
+        QuerySnapshot comSnap = db.collection(COL_COMERCIOS)
+                .whereEqualTo("uidPropietario", uidCliente)
+                .limit(1)
+                .get()
+                .get();
+        if (!comSnap.isEmpty()) {
+            String p = extraerPlanId(comSnap.getDocuments().get(0));
+            if (p != null) return p;
+        }
+        DocumentSnapshot userDoc = db.collection(COL_USUARIOS).document(uidCliente).get().get();
+        if (userDoc.exists()) {
+            String p = extraerPlanId(userDoc);
+            if (p != null) return p;
+        }
+        return null;
+    }
+
+    private boolean estaDocumentoActivo(DocumentSnapshot doc) {
+        if (Boolean.FALSE.equals(doc.getBoolean("activo"))
+                || Boolean.FALSE.equals(doc.getBoolean("visible"))
+                || Boolean.FALSE.equals(doc.getBoolean("publicado"))) {
+            return false;
+        }
+        if (Boolean.TRUE.equals(doc.getBoolean("activo"))
+                || Boolean.TRUE.equals(doc.getBoolean("visible"))
+                || Boolean.TRUE.equals(doc.getBoolean("publicado"))) {
+            return true;
+        }
+        String estado = doc.getString("estado");
+        if (estado != null) {
+            String upper = estado.trim().toUpperCase();
+            return upper.equals("ACTIVO")
+                    || upper.equals("ACTIVA")
+                    || upper.equals("APROBADO")
+                    || upper.equals("APROBADA")
+                    || upper.equals("PUBLICADO");
+        }
+        return false;
+    }
+
+    private Instant extraerFechaBase(DocumentSnapshot doc) {
+        String[] camposFecha = {
+                "fechaInicio",
+                "fechaAprobacion",
+                "fechaPublicacion",
+                "fechaCreacion",
+                "createdAt",
+                "fechaRegistro"
+        };
+
+        for (String campo : camposFecha) {
+            Object val = doc.get(campo);
+            if (val instanceof Timestamp) {
+                return ((Timestamp) val).toDate().toInstant();
+            }
+            if (val instanceof Date) {
+                return ((Date) val).toInstant();
+            }
+            if (val instanceof Number) {
+                long ms = ((Number) val).longValue();
+                if (ms > 0) {
+                    return ms < 100000000000L ? Instant.ofEpochSecond(ms) : Instant.ofEpochMilli(ms);
+                }
+            }
+        }
+
+        if (doc.getCreateTime() != null) {
+            return doc.getCreateTime().toDate().toInstant();
+        }
+        return null;
+    }
+
+    private String extraerUidPropietario(DocumentSnapshot doc) {
+        String[] campos = {"uidPropietario", "propietarioUid", "uidUsuario", "uidCliente", "usuarioId"};
+        for (String campo : campos) {
+            String val = doc.getString(campo);
+            if (val != null && !val.isBlank()) {
+                return val.trim();
+            }
+        }
+        return null;
+    }
+
+    private String extraerPlanId(DocumentSnapshot doc) {
+        String[] campos = {"planId", "plan", "planSolicitado"};
+        for (String campo : campos) {
+            String val = doc.getString(campo);
+            if (val != null && !val.isBlank()) {
+                return val.trim();
+            }
+        }
+        return null;
+    }
+
+    private String obtenerNombreUsuario(DocumentSnapshot doc, String fallback) {
+        String[] campos = {"nombre", "displayName", "nombreCompleto", "usuario"};
+        for (String campo : campos) {
+            String val = doc.getString(campo);
+            if (val != null && !val.isBlank()) {
+                return val.trim();
+            }
+        }
+        return fallback;
+    }
+
+    private String obtenerCorreoUsuario(DocumentSnapshot doc) {
+        String[] campos = {"correo", "email"};
+        for (String campo : campos) {
+            String val = doc.getString(campo);
+            if (val != null && !val.isBlank()) {
+                return val.trim();
+            }
+        }
+        return "";
+    }
+
+    private String resolverUidUsuario(String identificador) throws ExecutionException, InterruptedException {
+        if (identificador == null || !identificador.contains("@")) {
+            return identificador;
+        }
+        Firestore db = getDb();
+        QuerySnapshot porCorreo = db.collection(COL_USUARIOS)
+                .whereEqualTo("correo", identificador)
+                .limit(1)
+                .get()
+                .get();
+        if (!porCorreo.isEmpty()) {
+            return porCorreo.getDocuments().get(0).getId();
+        }
+        QuerySnapshot porEmail = db.collection(COL_USUARIOS)
+                .whereEqualTo("email", identificador)
+                .limit(1)
+                .get()
+                .get();
+        if (!porEmail.isEmpty()) {
+            return porEmail.getDocuments().get(0).getId();
+        }
+        return identificador;
     }
 
     private void sincronizarPermisosYComercios(String uidCliente, boolean activa, boolean accesoPanel)
@@ -268,6 +730,43 @@ public class SuscripcionFirestoreService {
         if (userRef.get().get().exists()) {
             userRef.update("accesoPanel", accesoPanel).get();
         }
+    }
+
+    private NegocioResumen mapearDetalleNegocio(QueryDocumentSnapshot doc, String vencimientoHeredado, long diasHeredados) {
+        String nombre = doc.getString("nombre");
+        String categoria = doc.getString("categoriaNombre");
+        if (categoria == null || categoria.isBlank()) categoria = doc.getString("categoria");
+        if (categoria == null || categoria.isBlank()) categoria = doc.getString("categoriaId");
+
+        String municipio = doc.getString("municipioNombre");
+        if (municipio == null || municipio.isBlank()) municipio = doc.getString("municipio");
+
+        String direccion = doc.getString("direccion");
+        String telefono = doc.getString("telefono");
+        if (telefono == null || telefono.isBlank()) telefono = doc.getString("whatsapp");
+
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ZoneId.of("America/El_Salvador"));
+        String fechaVenc = vencimientoHeredado != null ? vencimientoHeredado : "Sin definir";
+        long diasRest = diasHeredados;
+
+        Timestamp vencDoc = doc.getTimestamp("fechaVencimiento");
+        if (vencDoc != null) {
+            Instant finInstant = vencDoc.toDate().toInstant();
+            fechaVenc = fmt.format(finInstant);
+            diasRest = Math.max(0L, ChronoUnit.DAYS.between(Instant.now(), finInstant));
+        }
+
+        return NegocioResumen.builder()
+                .id(doc.getId())
+                .nombre(nombre != null && !nombre.isBlank() ? nombre : "Comercio sin nombre")
+                .categoria(categoria != null && !categoria.isBlank() ? categoria : "Comercio local")
+                .municipio(municipio != null && !municipio.isBlank() ? municipio : "Ruta de las Flores")
+                .direccion(direccion != null ? direccion : "")
+                .telefono(telefono != null ? telefono : "")
+                .activo(estaDocumentoActivo(doc))
+                .fechaVencimientoTexto(fechaVenc)
+                .diasRestantes(diasRest)
+                .build();
     }
 
     private Suscripcion mapearSuscripcion(DocumentSnapshot doc) {
@@ -319,6 +818,9 @@ public class SuscripcionFirestoreService {
                 .fechaInicioTexto(inicioTexto)
                 .fechaVencimientoTexto(vencimientoTexto)
                 .diasRestantes(dias)
+                .cantidadNegocios(0)
+                .nombresNegocios(new ArrayList<>())
+                .detallesNegocios(new ArrayList<>())
                 .historialPagos(historial)
                 .build();
     }

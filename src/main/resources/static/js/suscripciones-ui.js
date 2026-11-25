@@ -1,59 +1,802 @@
-// Cambio de pestañas en la vista Cliente
-function activarTab(tabId) {
-    document.querySelectorAll('.tab-btn').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.tab === tabId);
-    });
-    document.querySelectorAll('.tab-panel').forEach((panel) => {
-        panel.classList.toggle('active', panel.id === tabId);
-    });
-}
+document.addEventListener("DOMContentLoaded", () => {
+    const API_BASE = "/api/suscripciones";
 
-document.querySelectorAll('.tab-btn').forEach((btn) => {
-    btn.addEventListener('click', () => activarTab(btn.dataset.tab));
+    // =========================================================================
+    // 1. UTILIDADES DE SESIÓN JWT, ESCAPE HTML Y PETICIONES FETCH
+    // =========================================================================
+    function escapeHtml(str) {
+        return String(str ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    function mostrarToast(mensaje) {
+        const toast = document.getElementById("toast-admin");
+        if (!toast) return;
+        toast.textContent = mensaje;
+        toast.classList.add("show");
+        clearTimeout(toast._timer);
+        toast._timer = setTimeout(() => toast.classList.remove("show"), 2600);
+    }
+
+    function obtenerTokenJWT() {
+        const clavesComunes = ["token", "jwt", "authToken", "turismap_token", "accessToken"];
+        for (const storage of [localStorage, sessionStorage]) {
+            for (const clave of clavesComunes) {
+                const val = storage.getItem(clave);
+                if (val && val.split(".").length === 3) return val;
+            }
+            for (let i = 0; i < storage.length; i++) {
+                const val = storage.getItem(storage.key(i));
+                if (val && val.startsWith("eyJ") && val.split(".").length === 3) {
+                    return val;
+                }
+            }
+        }
+        return null;
+    }
+
+    function obtenerDatosUsuarioDesdeJWT(token) {
+        if (!token) return null;
+        try {
+            const base64Url = token.split(".")[1];
+            const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+            const jsonPayload = decodeURIComponent(
+                atob(base64)
+                    .split("")
+                    .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+                    .join("")
+            );
+            const claims = JSON.parse(jsonPayload);
+            return {
+                uid: claims.uid || claims.sub || "",
+                correo: claims.email || claims.correo || (String(claims.sub).includes("@") ? claims.sub : ""),
+                nombre: claims.nombre || claims.name || "Socio TurisMap",
+                rol: claims.rol || claims.role || ""
+            };
+        } catch (e) {
+            console.warn("No se pudo decodificar el JWT:", e);
+            return null;
+        }
+    }
+
+    async function apiFetch(url, options = {}) {
+        const token = obtenerTokenJWT();
+        const headers = {
+            "Content-Type": "application/json",
+            ...(options.headers || {})
+        };
+        if (token) {
+            headers["Authorization"] = `Bearer ${token}`;
+        }
+
+        const res = await fetch(url, { ...options, headers });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+            const msg = data.mensaje || data.error || `Error HTTP ${res.status}`;
+            throw new Error(msg);
+        }
+        return data;
+    }
+
+    function mapearBadgeEstado(estadoVisual) {
+        switch ((estadoVisual || "").toUpperCase()) {
+            case "ACTIVA":
+                return { clase: "status-activa", texto: "Activa" };
+            case "POR_VENCER":
+                return { clase: "status-vencer", texto: "Por vencer" };
+            case "PENDIENTE_PAGO":
+                return { clase: "status-pendiente", texto: "Pendiente" };
+            default:
+                return { clase: "status-vencida", texto: "Vencida" };
+        }
+    }
+
+    // =========================================================================
+    // 2. NAVEGACIÓN DE PESTAÑAS Y MODALES GENERALES
+    // =========================================================================
+    const pillTabs = document.querySelectorAll(".pill-tab");
+    const tabSections = document.querySelectorAll(".tab-section");
+
+    function activarTab(tabId) {
+        pillTabs.forEach((t) => t.classList.toggle("active", t.dataset.tab === tabId));
+        tabSections.forEach((s) => s.classList.toggle("active", s.id === tabId));
+    }
+
+    pillTabs.forEach((tab) => {
+        tab.addEventListener("click", () => activarTab(tab.dataset.tab));
+    });
+
+    document.querySelectorAll("[data-switch-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => activarTab(btn.dataset.switchTab));
+    });
+
+    // =========================================================================
+    // 3. LÓGICA DE LA VISTA CLIENTE (cliente-suscripciones.html)
+    // =========================================================================
+    const contenedorPlanesGrid = document.querySelector("#tab-planes .plans-grid");
+    const modalSolicitud = document.getElementById("modal-solicitud");
+    let planSeleccionadoId = null;
+    let esCicloAnual = false;
+    let planesCache = [];
+
+    if (contenedorPlanesGrid) {
+        inicializarVistaCliente();
+    }
+
+    async function inicializarVistaCliente() {
+        const dropzone = document.getElementById("dropzone-comprobante");
+        if (dropzone && dropzone.parentElement) {
+            dropzone.parentElement.style.display = "none";
+        }
+
+        const switchCiclo = document.getElementById("btn-ciclo-pago");
+        if (switchCiclo) {
+            switchCiclo.addEventListener("click", () => {
+                esCicloAnual = !esCicloAnual;
+                switchCiclo.classList.toggle("annual", esCicloAnual);
+                document.getElementById("lbl-mensual").style.color = esCicloAnual ? "var(--text-muted)" : "var(--text-main)";
+                document.getElementById("lbl-anual").style.color = esCicloAnual ? "var(--text-main)" : "var(--text-muted)";
+                renderizarPlanesCliente(planesCache);
+            });
+        }
+
+        document.getElementById("btn-cerrar-modal")?.addEventListener("click", () => {
+            modalSolicitud?.classList.remove("open");
+        });
+
+        document.getElementById("btn-enviar-solicitud")?.addEventListener("click", async () => {
+            const token = obtenerTokenJWT();
+            const usuario = obtenerDatosUsuarioDesdeJWT(token);
+            if (!usuario || !usuario.uid) {
+                alert("Debes iniciar sesión para solicitar un plan.");
+                return;
+            }
+
+            const metodoPago = document.getElementById("select-metodo")?.value || "";
+            const referenciaPago = document.getElementById("input-referencia")?.value.trim() || "";
+
+            if (!planSeleccionadoId || !metodoPago) {
+                alert("Selecciona un método de pago antes de enviar.");
+                return;
+            }
+
+            const btnEnviar = document.getElementById("btn-enviar-solicitud");
+            btnEnviar.disabled = true;
+            btnEnviar.textContent = "Enviando...";
+
+            try {
+                await apiFetch(`${API_BASE}/solicitar`, {
+                    method: "POST",
+                    body: JSON.stringify({
+                        uidCliente: usuario.uid,
+                        nombreCliente: usuario.nombre,
+                        correoCliente: usuario.correo,
+                        planId: planSeleccionadoId,
+                        metodoPago,
+                        referenciaPago
+                    })
+                });
+
+                modalSolicitud?.classList.remove("open");
+                alert("Solicitud enviada. Un administrador revisará y activará tu plan.");
+                activarTab("tab-estado");
+                await cargarDetalleCliente(usuario.uid);
+            } catch (err) {
+                alert("No se pudo enviar la solicitud: " + err.message);
+            } finally {
+                btnEnviar.disabled = false;
+                btnEnviar.textContent = "Enviar solicitud";
+            }
+        });
+
+        try {
+            planesCache = await apiFetch(`${API_BASE}/planes`);
+            renderizarPlanesCliente(planesCache);
+        } catch (err) {
+            console.error("Error cargando planes:", err);
+        }
+
+        const usuario = obtenerDatosUsuarioDesdeJWT(obtenerTokenJWT());
+        if (usuario && usuario.uid) {
+            await cargarDetalleCliente(usuario.uid);
+        }
+    }
+
+    function renderizarPlanesCliente(planes) {
+        if (!contenedorPlanesGrid || !Array.isArray(planes) || planes.length === 0) return;
+
+        contenedorPlanesGrid.innerHTML = planes
+            .filter((p) => p.activo !== false)
+            .map((plan, idx) => {
+                const precioBase = Number(plan.precio || 0);
+                const precioFinal = esCicloAnual ? (precioBase * 0.8).toFixed(2) : precioBase.toFixed(2);
+                const esDestacado = idx === 1;
+                const beneficiosHtml = (plan.beneficios || [])
+                    .map((b) => `<li>${escapeHtml(b)}</li>`)
+                    .join("");
+                const badgePanel = plan.accesoPanel
+                    ? `<li style="color: var(--indigo); font-weight: 600;">Incluye acceso al Panel Web de Socios</li>`
+                    : `<li style="color: var(--text-muted);">Solo presencia en app móvil (sin panel web)</li>`;
+
+                return `
+          <div class="plan-box ${esDestacado ? "featured" : ""}" data-plan-id="${escapeHtml(plan.id)}">
+            <div>
+              <span class="section-kicker" style="margin-bottom: 6px;">${esDestacado ? "Recomendado" : "Plan TurisMap"}</span>
+              <h3>${escapeHtml(plan.nombre || plan.id)}</h3>
+              <div class="plan-price">$${precioFinal} <span>${escapeHtml(plan.moneda || "USD")} / mes</span></div>
+              <p style="color: var(--text-muted); font-size: 0.84rem;">${escapeHtml(plan.descripcion || "")}</p>
+              <ul class="plan-list">
+                ${beneficiosHtml}
+                ${badgePanel}
+              </ul>
+            </div>
+            <button type="button" class="btn ${esDestacado ? "btn-primary" : "btn-outline"} btn-abrir-solicitud"
+              data-id="${escapeHtml(plan.id)}" data-nombre="${escapeHtml(plan.nombre)}" data-precio="$${precioFinal} ${escapeHtml(plan.moneda || "USD")} / mes">
+              Seleccionar plan
+            </button>
+          </div>
+        `;
+            })
+            .join("");
+
+        contenedorPlanesGrid.querySelectorAll(".btn-abrir-solicitud").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                planSeleccionadoId = btn.dataset.id;
+                document.getElementById("modal-plan-titulo").textContent = btn.dataset.nombre;
+                document.getElementById("modal-plan-tarifa").textContent = `Tarifa seleccionada: ${btn.dataset.precio}`;
+                modalSolicitud?.classList.add("open");
+            });
+        });
+    }
+
+    async function cargarDetalleCliente(uid) {
+        try {
+            const data = await apiFetch(`${API_BASE}/cliente/${encodeURIComponent(uid)}`);
+            const sub = data.suscripcion;
+            const comercios = data.comercios || [];
+
+            const boxSinPlan = document.getElementById("cliente-sin-plan");
+            const boxPlanActivo = document.getElementById("cliente-plan-activo");
+
+            if (sub && boxPlanActivo && boxSinPlan) {
+                const badge = mapearBadgeEstado(sub.estadoVisual || sub.estado);
+                boxSinPlan.style.display = "none";
+                boxPlanActivo.style.display = "block";
+                boxPlanActivo.innerHTML = `
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;">
+            <div>
+              <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
+                <h2 style="font-size: 1.35rem;">${escapeHtml(sub.nombrePlan || sub.planId)}</h2>
+                <span class="status-badge ${badge.clase}">${badge.texto}</span>
+              </div>
+              <p style="color: var(--text-muted); font-size: 0.86rem;">
+                Tarifa: <strong>$${Number(sub.precio || 0).toFixed(2)} USD</strong> ·
+                Vencimiento: <strong>${escapeHtml(sub.fechaVencimientoTexto || "Pendiente de activación")}</strong>
+                ${sub.diasRestantes > 0 ? `(${sub.diasRestantes} días restantes)` : ""}
+              </p>
+              <p style="font-size: 0.82rem; color: var(--indigo); margin-top: 4px; font-weight: 600;">
+                ${sub.accesoPanel ? "✓ Panel Web habilitado" : "Plan básico sin acceso a panel administrativo"}
+              </p>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-cambiar-plan-cliente">Cambiar o renovar plan</button>
+          </div>
+        `;
+                document.getElementById("btn-cambiar-plan-cliente")?.addEventListener("click", () => activarTab("tab-planes"));
+            }
+
+            const listaNegociosEl = document.getElementById("cliente-lista-negocios");
+            const totalNegociosEl = document.getElementById("cliente-total-negocios");
+            if (totalNegociosEl) totalNegociosEl.textContent = comercios.length;
+
+            if (listaNegociosEl && comercios.length > 0) {
+                listaNegociosEl.className = "";
+                listaNegociosEl.innerHTML = comercios
+                    .map((c) => {
+                        const activo = c.activo === true;
+                        return `
+              <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border: 1px solid var(--border-card); border-radius: 12px; margin-bottom: 10px; background: #fff;">
+                <div>
+                  <strong style="display: block; font-size: 0.92rem;">${escapeHtml(c.nombre || "Comercio sin nombre")}</strong>
+                  <span style="font-size: 0.8rem; color: var(--text-muted);">${escapeHtml(c.direccion || c.municipio || "Ruta de las Flores")}</span>
+                </div>
+                <span class="status-badge ${activo ? "status-activa" : "status-vencida"}">
+                  ${activo ? "Visible en App" : "Pausado"}
+                </span>
+              </div>
+            `;
+                    })
+                    .join("");
+            }
+
+            const historialEl = document.getElementById("cliente-historial-pagos");
+            const pagos = (sub && Array.isArray(sub.historialPagos)) ? sub.historialPagos : [];
+            if (historialEl && pagos.length > 0) {
+                historialEl.className = "";
+                historialEl.innerHTML = `
+          <table class="clean-table">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Plan</th>
+                <th>Método</th>
+                <th>Referencia</th>
+                <th>Monto</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${pagos
+                    .map(
+                        (p) => `
+                <tr>
+                  <td>${escapeHtml(p.fecha || "-")}</td>
+                  <td>${escapeHtml(p.planNombre || "-")}</td>
+                  <td>${escapeHtml(p.metodoPago || "-")}</td>
+                  <td>${escapeHtml(p.referencia || "-")}</td>
+                  <td><strong>$${Number(p.monto || 0).toFixed(2)}</strong></td>
+                  <td><span class="status-badge status-activa">${escapeHtml(p.estado || "Aprobado")}</span></td>
+                </tr>
+              `
+                    )
+                    .join("")}
+            </tbody>
+          </table>
+        `;
+            }
+        } catch (err) {
+            console.warn("No se pudo cargar el detalle del cliente:", err.message);
+        }
+    }
+
+    // =========================================================================
+    // 4. LÓGICA DE LA VISTA ADMIN (admin-suscripciones.html)
+    // =========================================================================
+    const tbodyAdmin = document.getElementById("tbody-suscripciones");
+    const buscadorAdmin = document.getElementById("buscador-admin");
+    const filterChips = document.querySelectorAll(".filter-chip");
+    const modalAsignar = document.getElementById("modal-asignar-admin");
+    const modalConfirmComercio = document.getElementById("modal-confirmar-comercio");
+    const drawer = document.getElementById("drawer-detalle");
+    const drawerBackdrop = document.getElementById("drawer-backdrop");
+
+    let suscripcionesAdminCache = [];
+    let filtroEstadoAdmin = "todos";
+    let suscripcionSeleccionadaDrawer = null;
+    let accionComercioPendiente = null;
+    const filasExpandidas = new Set();
+
+    if (tbodyAdmin) {
+        inicializarVistaAdmin();
+    }
+
+    async function inicializarVistaAdmin() {
+        const drawerComp = document.getElementById("drawer-comprobante");
+        if (drawerComp) drawerComp.style.display = "none";
+
+        try {
+            const planes = await apiFetch(`${API_BASE}/planes`);
+            const selectPlan = document.getElementById("admin-select-plan");
+            if (selectPlan && Array.isArray(planes) && planes.length > 0) {
+                selectPlan.innerHTML =
+                    `<option value="">Selecciona plan...</option>` +
+                    planes
+                        .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.nombre)} ($${Number(p.precio || 0).toFixed(2)} ${escapeHtml(p.moneda || "USD")})</option>`)
+                        .join("");
+            }
+        } catch (err) {
+            console.warn("No se pudieron cargar los planes en el modal admin:", err.message);
+        }
+
+        buscadorAdmin?.addEventListener("input", renderizarTablaAdmin);
+        filterChips.forEach((chip) => {
+            chip.addEventListener("click", () => {
+                filterChips.forEach((c) => c.classList.remove("active"));
+                chip.classList.add("active");
+                filtroEstadoAdmin = chip.dataset.filter;
+                renderizarTablaAdmin();
+            });
+        });
+
+        try {
+            const clientes = await apiFetch(`${API_BASE}/clientes-disponibles`);
+            const inputCliente = document.getElementById("admin-input-cliente");
+            if (inputCliente && Array.isArray(clientes)) {
+                const dl = document.createElement("datalist");
+                dl.id = "datalist-clientes-reales";
+                dl.innerHTML = clientes
+                    .map((u) => `<option value="${escapeHtml(u.uid)}">${escapeHtml(u.nombre)} (${escapeHtml(u.correo)})</option>`)
+                    .join("");
+                document.body.appendChild(dl);
+                inputCliente.setAttribute("list", "datalist-clientes-reales");
+                inputCliente.placeholder = "Selecciona o escribe correo / UID...";
+            }
+        } catch (err) {
+            console.warn("No se pudieron cargar usuarios:", err.message);
+        }
+
+        // Modal Asignar Suscripción Manual
+        document.getElementById("btn-abrir-asignar")?.addEventListener("click", () => modalAsignar?.classList.add("open"));
+        document.getElementById("btn-cerrar-asignar")?.addEventListener("click", () => modalAsignar?.classList.remove("open"));
+
+        document.getElementById("btn-guardar-asignacion")?.addEventListener("click", async () => {
+            const uidCliente = document.getElementById("admin-input-cliente")?.value.trim();
+            const planId = document.getElementById("admin-select-plan")?.value;
+            const estado = document.getElementById("admin-select-estado")?.value || "ACTIVA";
+            const dias = parseInt(document.getElementById("admin-input-dias")?.value || "30", 10);
+
+            if (!uidCliente || !planId) {
+                alert("Ingresa el UID del cliente y selecciona un plan.");
+                return;
+            }
+
+            const btnGuardar = document.getElementById("btn-guardar-asignacion");
+            btnGuardar.disabled = true;
+            btnGuardar.textContent = "Guardando...";
+
+            try {
+                await apiFetch(`${API_BASE}/asignar`, {
+                    method: "POST",
+                    body: JSON.stringify({
+                        uidCliente,
+                        nombreCliente: uidCliente,
+                        planId,
+                        estado,
+                        dias
+                    })
+                });
+
+                modalAsignar?.classList.remove("open");
+                document.getElementById("admin-input-cliente").value = "";
+                mostrarToast("Suscripción asignada correctamente");
+                await cargarSuscripcionesAdmin();
+            } catch (err) {
+                alert("Error al asignar suscripción: " + err.message);
+            } finally {
+                btnGuardar.disabled = false;
+                btnGuardar.textContent = "Guardar suscripción";
+            }
+        });
+
+        // Modal de Confirmación para Pausar / Activar Comercio
+        document.getElementById("btn-cancelar-comercio")?.addEventListener("click", cerrarModalConfirmComercio);
+        modalConfirmComercio?.addEventListener("click", (e) => {
+            if (e.target === modalConfirmComercio) cerrarModalConfirmComercio();
+        });
+
+        document.getElementById("btn-aceptar-comercio")?.addEventListener("click", async () => {
+            if (!accionComercioPendiente) return;
+            const { comercioId, nuevoEstadoActivo, nombreNegocio, btnEl } = accionComercioPendiente;
+            cerrarModalConfirmComercio();
+            await cambiarVisibilidadComercio(comercioId, nuevoEstadoActivo, nombreNegocio, btnEl);
+        });
+
+        // Acciones del Drawer lateral (Aprobar / Marcar Vencida)
+        document.getElementById("btn-cerrar-drawer")?.addEventListener("click", cerrarDrawer);
+        drawerBackdrop?.addEventListener("click", cerrarDrawer);
+
+        document.getElementById("btn-aprobar-suscripcion")?.addEventListener("click", async () => {
+            if (!suscripcionSeleccionadaDrawer) return;
+            try {
+                await apiFetch(`${API_BASE}/${suscripcionSeleccionadaDrawer.id}/aprobar`, { method: "PUT" });
+                cerrarDrawer();
+                mostrarToast("Suscripción aprobada y comercios activados");
+                await cargarSuscripcionesAdmin();
+            } catch (err) {
+                alert("No se pudo aprobar: " + err.message);
+            }
+        });
+
+        document.getElementById("btn-suspender-suscripcion")?.addEventListener("click", async () => {
+            if (!suscripcionSeleccionadaDrawer) return;
+            try {
+                await apiFetch(`${API_BASE}/${suscripcionSeleccionadaDrawer.id}/estado`, {
+                    method: "PUT",
+                    body: JSON.stringify({ estado: "VENCIDA" })
+                });
+                cerrarDrawer();
+                mostrarToast("Suscripción marcada como vencida");
+                await cargarSuscripcionesAdmin();
+            } catch (err) {
+                alert("No se pudo actualizar el estado: " + err.message);
+            }
+        });
+
+        await cargarSuscripcionesAdmin();
+    }
+
+    function abrirModalConfirmComercio(comercioId, nuevoEstadoActivo, nombreNegocio, btnEl) {
+        accionComercioPendiente = { comercioId, nuevoEstadoActivo, nombreNegocio, btnEl };
+
+        const iconoEl = document.getElementById("confirm-comercio-icono");
+        const kickerEl = document.getElementById("confirm-comercio-kicker");
+        const tituloEl = document.getElementById("confirm-comercio-titulo");
+        const mensajeEl = document.getElementById("confirm-comercio-mensaje");
+        const btnAceptar = document.getElementById("btn-aceptar-comercio");
+
+        if (nuevoEstadoActivo) {
+            iconoEl.textContent = "✓";
+            iconoEl.style.background = "rgba(16, 185, 129, 0.14)";
+            iconoEl.style.color = "#059669";
+            kickerEl.textContent = "Activar Comercio";
+            tituloEl.textContent = `¿Activar "${nombreNegocio}" en la app?`;
+            mensajeEl.textContent = "Este negocio volverá a mostrarse públicamente en el mapa y catálogo de TurisMap para todos los viajeros.";
+            btnAceptar.textContent = "Aceptar y activar";
+            btnAceptar.style.background = "";
+            btnAceptar.style.borderColor = "";
+        } else {
+            iconoEl.textContent = "⚠";
+            iconoEl.style.background = "rgba(239, 68, 68, 0.12)";
+            iconoEl.style.color = "#dc2626";
+            kickerEl.textContent = "Advertencia de Visibilidad";
+            tituloEl.textContent = `¿Pausar "${nombreNegocio}" en la app?`;
+            mensajeEl.textContent = "Este comercio dejará de verse en la app móvil y el mapa público hasta que vuelvas a activarlo. Sus datos no se eliminarán.";
+            btnAceptar.textContent = "Aceptar y pausar";
+            btnAceptar.style.background = "#dc2626";
+            btnAceptar.style.borderColor = "#dc2626";
+        }
+
+        modalConfirmComercio?.classList.add("open");
+    }
+
+    function cerrarModalConfirmComercio() {
+        modalConfirmComercio?.classList.remove("open");
+        accionComercioPendiente = null;
+    }
+
+    async function cargarSuscripcionesAdmin() {
+        try {
+            suscripcionesAdminCache = await apiFetch(API_BASE);
+            actualizarContadoresAdmin();
+            renderizarTablaAdmin();
+        } catch (err) {
+            tbodyAdmin.innerHTML = `
+        <tr>
+          <td colspan="7" style="padding: 36px 16px; text-align: center; color: var(--red-text);">
+            <strong>No se pudieron cargar las suscripciones</strong>
+            <div style="font-size: 0.84rem; margin-top: 4px;">${escapeHtml(err.message)}</div>
+          </td>
+        </tr>
+      `;
+        }
+    }
+
+    async function cambiarVisibilidadComercio(comercioId, nuevoEstadoActivo, nombreNegocio, btnEl) {
+        const textoOriginal = btnEl ? btnEl.textContent : "";
+        if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.textContent = "Guardando...";
+        }
+        try {
+            await apiFetch(`${API_BASE}/comercios/${encodeURIComponent(comercioId)}/estado`, {
+                method: "PUT",
+                body: JSON.stringify({ activo: nuevoEstadoActivo })
+            });
+            mostrarToast(`${nombreNegocio}: ${nuevoEstadoActivo ? "Visible en la app" : "Pausado en la app"}`);
+            await cargarSuscripcionesAdmin();
+        } catch (err) {
+            alert("No se pudo cambiar el estado del comercio: " + err.message);
+            if (btnEl) {
+                btnEl.disabled = false;
+                btnEl.textContent = textoOriginal;
+            }
+        }
+    }
+
+    function normalizarFiltro(estadoVisual) {
+        const e = (estadoVisual || "").toUpperCase();
+        if (e === "ACTIVA") return "activa";
+        if (e === "POR_VENCER") return "vencer";
+        if (e === "PENDIENTE_PAGO") return "pendiente";
+        return "vencida";
+    }
+
+    function actualizarContadoresAdmin() {
+        const conteos = { todos: suscripcionesAdminCache.length, pendiente: 0, vencer: 0, activa: 0, vencida: 0 };
+        suscripcionesAdminCache.forEach((s) => {
+            const clave = normalizarFiltro(s.estadoVisual || s.estado);
+            if (conteos[clave] !== undefined) conteos[clave]++;
+        });
+
+        Object.entries(conteos).forEach(([k, val]) => {
+            const el = document.getElementById(`count-${k}`);
+            if (el) el.textContent = val;
+        });
+    }
+
+    function renderizarTablaAdmin() {
+        const q = (buscadorAdmin?.value || "").toLowerCase().trim();
+        const filtradas = suscripcionesAdminCache.filter((s) => {
+            const claveEstado = normalizarFiltro(s.estadoVisual || s.estado);
+            const coincideEstado = filtroEstadoAdmin === "todos" || claveEstado === filtroEstadoAdmin;
+            const nombresNeg = Array.isArray(s.nombresNegocios) ? s.nombresNegocios.join(" ") : "";
+            const textoFila = `${s.nombreCliente || ""} ${s.correoCliente || ""} ${s.uidCliente || ""} ${s.nombrePlan || ""} ${nombresNeg}`.toLowerCase();
+            return coincideEstado && (!q || textoFila.includes(q));
+        });
+
+        if (filtradas.length === 0) {
+            tbodyAdmin.innerHTML = `
+        <tr id="fila-vacia-admin">
+          <td colspan="7" style="padding: 44px 16px; text-align: center;">
+            <strong style="display: block; font-size: 0.98rem; margin-bottom: 4px;">Sin suscripciones para mostrar</strong>
+            <span style="color: var(--text-muted); font-size: 0.85rem;">No hay registros que coincidan con el filtro actual.</span>
+          </td>
+        </tr>
+      `;
+            return;
+        }
+
+        const tpl = document.getElementById("tpl-fila-admin");
+        tbodyAdmin.innerHTML = "";
+
+        filtradas.forEach((sub) => {
+            const clone = tpl.content.cloneNode(true);
+            const trPrincipal = clone.querySelector("tr.fila-principal");
+            const detalles = Array.isArray(sub.detallesNegocios) ? sub.detallesNegocios : [];
+            const totalNeg = detalles.length || sub.cantidadNegocios || 0;
+            const activosCount = detalles.filter((d) => d.activo === true).length;
+            const estaExpandida = filasExpandidas.has(sub.id);
+
+            clone.querySelector('[data-field="cliente"]').textContent = sub.nombreCliente || sub.uidCliente || "Sin nombre";
+            clone.querySelector('[data-field="correo"]').textContent = sub.correoCliente || sub.uidCliente || "";
+
+            const celdaNegocios = clone.querySelector('[data-field="negocios"]');
+
+            if (totalNeg === 0) {
+                celdaNegocios.innerHTML = `<span style="color: var(--text-muted); font-size: 0.84rem;">0 negocios</span>`;
+            } else if (totalNeg === 1) {
+                const neg = detalles[0];
+                const activo = neg && neg.activo === true;
+                celdaNegocios.innerHTML = `
+                    <div class="single-biz-inline" title="Vence: ${escapeHtml(neg?.fechaVencimientoTexto || sub.fechaVencimientoTexto || "-")}">
+                        <span class="status-dot ${activo ? "on" : "off"}"></span>
+                        <strong style="font-weight: 600;">${escapeHtml(neg?.nombre || sub.nombresNegocios?.[0] || "Comercio")}</strong>
+                        ${neg?.id ? `<button type="button" class="btn-mini-toggle">${activo ? "Pausar" : "Activar"}</button>` : ""}
+                    </div>
+                `;
+                const btnQuick = celdaNegocios.querySelector(".btn-mini-toggle");
+                btnQuick?.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    abrirModalConfirmComercio(neg.id, !activo, neg.nombre, btnQuick);
+                });
+            } else {
+                celdaNegocios.innerHTML = `
+                    <button type="button" class="accordion-trigger-pill ${estaExpandida ? "expanded" : ""}">
+                        <span>${totalNeg} negocios</span>
+                        <span style="font-size: 0.74rem; opacity: 0.85;">· ${activosCount} activos</span>
+                        <span class="chevron">▾</span>
+                    </button>
+                `;
+            }
+
+            clone.querySelector('[data-field="plan"]').textContent = sub.nombrePlan || sub.planId;
+            clone.querySelector('[data-field="monto"]').textContent = `$${Number(sub.precio || 0).toFixed(2)}`;
+            clone.querySelector('[data-field="vencimiento"]').textContent = sub.fechaVencimientoTexto || "Sin definir";
+
+            const badgeInfo = mapearBadgeEstado(sub.estadoVisual || sub.estado);
+            const badgeEl = clone.querySelector('[data-field="estado"]');
+            badgeEl.textContent = badgeInfo.texto;
+            badgeEl.classList.add(badgeInfo.clase);
+
+            clone.querySelector('[data-action="revisar"]').addEventListener("click", () => abrirDrawerAdmin(sub));
+
+            tbodyAdmin.appendChild(trPrincipal);
+
+            if (totalNeg >= 2) {
+                const trAcordeon = document.createElement("tr");
+                trAcordeon.className = `accordion-row ${estaExpandida ? "open" : ""}`;
+                if (estaExpandida) trPrincipal.classList.add("row-expanded");
+
+                const cardsHtml = detalles.map((neg, idx) => {
+                    const activo = neg.activo === true;
+                    const vencTexto = neg.fechaVencimientoTexto || sub.fechaVencimientoTexto || "Sin definir";
+                    const dias = neg.diasRestantes ?? sub.diasRestantes ?? 0;
+
+                    return `
+                        <div class="biz-mini-card ${activo ? "" : "paused"}">
+                            <div>
+                                <div class="biz-card-top">
+                                    <div style="display: flex; align-items: center; gap: 6px;">
+                                        <span class="biz-index-tag">#${idx + 1}</span>
+                                        <strong style="font-size: 0.92rem; color: var(--text-main);">${escapeHtml(neg.nombre)}</strong>
+                                    </div>
+                                    <span class="status-badge ${activo ? "status-activa" : "status-vencida"}" style="font-size: 0.72rem; padding: 3px 8px;">
+                                        ${activo ? "Visible" : "Pausado"}
+                                    </span>
+                                </div>
+                                <div class="biz-card-meta" style="margin-top: 8px;">
+                                    <span>Categoría: <strong>${escapeHtml(neg.categoria || "Comercio local")}</strong> · ${escapeHtml(neg.municipio || "Ruta de las Flores")}</span>
+                                    <span>Vencimiento: <strong>${escapeHtml(vencTexto)}</strong> ${dias > 0 ? `(${dias} días)` : ""}</span>
+                                    ${neg.direccion ? `<span>Dir: ${escapeHtml(neg.direccion)}</span>` : ""}
+                                </div>
+                            </div>
+                            <div class="biz-card-footer">
+                                <span style="color: var(--text-muted); font-family: monospace;">${escapeHtml(neg.id.slice(0, 10))}...</span>
+                                <button type="button" class="btn-card-action btn-toggle-biz"
+                                    data-biz-id="${escapeHtml(neg.id)}"
+                                    data-biz-nombre="${escapeHtml(neg.nombre)}"
+                                    data-next-state="${!activo}">
+                                    ${activo ? "Pausar en App" : "Activar en App"}
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join("");
+
+                trAcordeon.innerHTML = `
+                    <td colspan="7">
+                        <div class="accordion-tray">
+                            <div class="accordion-tray-header">
+                                <span>
+                                    Comercios vinculados a <strong>${escapeHtml(sub.nombreCliente)}</strong> ·
+                                    Cobertura: <strong>${activosCount} de ${totalNeg} visibles en la app</strong>
+                                </span>
+                                <span>Vigencia del plan hasta: <strong>${escapeHtml(sub.fechaVencimientoTexto || "Sin definir")}</strong></span>
+                            </div>
+                            <div class="biz-cards-grid">
+                                ${cardsHtml}
+                            </div>
+                        </div>
+                    </td>
+                `;
+
+                const pillBtn = trPrincipal.querySelector(".accordion-trigger-pill");
+                pillBtn?.addEventListener("click", () => {
+                    const abrir = !trAcordeon.classList.contains("open");
+                    trAcordeon.classList.toggle("open", abrir);
+                    trPrincipal.classList.toggle("row-expanded", abrir);
+                    pillBtn.classList.toggle("expanded", abrir);
+                    if (abrir) {
+                        filasExpandidas.add(sub.id);
+                    } else {
+                        filasExpandidas.delete(sub.id);
+                    }
+                });
+
+                trAcordeon.querySelectorAll(".btn-toggle-biz").forEach((btn) => {
+                    btn.addEventListener("click", () => {
+                        const bizId = btn.dataset.bizId;
+                        const bizNombre = btn.dataset.bizNombre;
+                        const nextState = btn.dataset.nextState === "true";
+                        abrirModalConfirmComercio(bizId, nextState, bizNombre, btn);
+                    });
+                });
+
+                tbodyAdmin.appendChild(trAcordeon);
+            }
+        });
+    }
+
+    function abrirDrawerAdmin(sub) {
+        suscripcionSeleccionadaDrawer = sub;
+        document.getElementById("drawer-nombre").textContent = sub.nombreCliente || sub.uidCliente;
+        document.getElementById("drawer-subtitulo").innerHTML = `
+      Plan: <strong>${escapeHtml(sub.nombrePlan)}</strong> ($${Number(sub.precio || 0).toFixed(2)} USD)<br>
+      UID: <code>${escapeHtml(sub.uidCliente || "-")}</code><br>
+      Negocios vinculados: <strong>${sub.cantidadNegocios || 0}</strong><br>
+      Método: ${escapeHtml(sub.metodoPago || "No especificado")} ${sub.referenciaPago ? `· Ref: ${escapeHtml(sub.referenciaPago)}` : ""}<br>
+      Vencimiento: ${escapeHtml(sub.fechaVencimientoTexto || "Sin definir")}
+    `;
+        drawer?.classList.add("open");
+        drawerBackdrop?.classList.add("open");
+    }
+
+    function cerrarDrawer() {
+        drawer?.classList.remove("open");
+        drawerBackdrop?.classList.remove("open");
+        suscripcionSeleccionadaDrawer = null;
+    }
+
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+            modalSolicitud?.classList.remove("open");
+            modalAsignar?.classList.remove("open");
+            cerrarModalConfirmComercio();
+            cerrarDrawer();
+        }
+    });
 });
-
-// Filtro por estado y buscador en la vista Admin
-const buscador = document.getElementById('buscador-clientes');
-const pills = document.querySelectorAll('.pill');
-const filas = document.querySelectorAll('#tabla-suscripciones tbody tr');
-let filtroActivo = 'todos';
-
-function filtrarTabla() {
-    const texto = (buscador?.value || '').toLowerCase().trim();
-
-    filas.forEach((fila) => {
-        const estado = fila.dataset.estado;
-        const contenido = fila.textContent.toLowerCase();
-        const coincideEstado = filtroActivo === 'todos' || estado === filtroActivo;
-        const coincideTexto = !texto || contenido.includes(texto);
-
-        fila.style.display = coincideEstado && coincideTexto ? '' : 'none';
-    });
-}
-
-if (buscador) {
-    buscador.addEventListener('input', filtrarTabla);
-}
-
-pills.forEach((pill) => {
-    pill.addEventListener('click', () => {
-        pills.forEach((p) => p.classList.remove('active'));
-        pill.classList.add('active');
-        filtroActivo = pill.dataset.filter;
-        filtrarTabla();
-    });
-});
-
-// Modal visual de vista previa
-function abrirModal(titulo, descripcion) {
-    const modal = document.getElementById('modal-preview');
-    if (!modal) return;
-    document.getElementById('modal-titulo').textContent = titulo;
-    document.getElementById('modal-descripcion').textContent = descripcion;
-    modal.classList.add('open');
-}
-
-function cerrarModal() {
-    const modal = document.getElementById('modal-preview');
-    if (modal) modal.classList.remove('open');
-}

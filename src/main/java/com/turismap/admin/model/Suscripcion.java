@@ -28,6 +28,13 @@ public class Suscripcion {
     private String fechaInicioTexto;
     private String fechaVencimientoTexto;
     private Long diasRestantes;
+    private Integer cantidadNegocios;
+
+    @Builder.Default
+    private List<String> nombresNegocios = new ArrayList<>();
+
+    @Builder.Default
+    private List<NegocioResumen> detallesNegocios = new ArrayList<>();
 
     @Builder.Default
     private List<Object> historialPagos = new ArrayList<>();

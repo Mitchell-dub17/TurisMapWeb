@@ -48,6 +48,14 @@ public class SuscripcionRestController {
             return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
         }
     }
+    @GetMapping("/clientes-disponibles")
+    public ResponseEntity<Object> listarClientesDisponibles() {
+        try {
+            return ResponseEntity.ok(suscripcionService.listarClientesDisponibles());
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+        }
+    }
 
     @PostMapping("/solicitar")
     public ResponseEntity<Object> solicitarSuscripcion(@RequestBody Map<String, Object> body) {
@@ -82,6 +90,18 @@ public class SuscripcionRestController {
         try {
             suscripcionService.actualizarEstado(id, body.get("estado"));
             return ResponseEntity.ok(Map.of("ok", true));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+    @PutMapping("/comercios/{comercioId}/estado")
+    public ResponseEntity<Object> cambiarEstadoComercio(
+            @PathVariable String comercioId,
+            @RequestBody Map<String, Object> body) {
+        try {
+            boolean activo = Boolean.TRUE.equals(body.get("activo"));
+            suscripcionService.actualizarEstadoComercioIndividual(comercioId, activo);
+            return ResponseEntity.ok(Map.of("ok", true, "activo", activo));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }

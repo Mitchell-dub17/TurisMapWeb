@@ -5,9 +5,219 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TurisMap Admin — Suscripciones</title>
     <link rel="stylesheet" href="/css/suscripciones/suscripciones.css" />
+    <style>
+        /* Estilos del acordeón integrado en fila y mini-tarjetas de negocios */
+        .single-biz-inline {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 10px;
+            border-radius: 10px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            font-size: 0.84rem;
+            color: var(--text-main);
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .status-dot.on {
+            background: #10b981;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+        }
+        .status-dot.off {
+            background: #ef4444;
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
+        }
+        .btn-mini-toggle {
+            border: none;
+            background: transparent;
+            color: var(--indigo);
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 2px 6px;
+            border-radius: 6px;
+            transition: background 0.15s ease;
+        }
+        .btn-mini-toggle:hover {
+            background: rgba(99, 102, 241, 0.12);
+        }
+
+        .accordion-trigger-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1px solid rgba(99, 102, 241, 0.25);
+            background: rgba(99, 102, 241, 0.08);
+            color: var(--indigo);
+            font-weight: 600;
+            font-size: 0.82rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .accordion-trigger-pill:hover {
+            background: rgba(99, 102, 241, 0.14);
+            transform: translateY(-1px);
+        }
+        .accordion-trigger-pill.expanded {
+            background: var(--indigo);
+            color: #ffffff;
+            border-color: var(--indigo);
+        }
+        .accordion-trigger-pill .chevron {
+            display: inline-block;
+            transition: transform 0.25s ease;
+            font-size: 0.75rem;
+        }
+        .accordion-trigger-pill.expanded .chevron {
+            transform: rotate(180deg);
+        }
+
+        tr.fila-principal.row-expanded {
+            background: #f8faff;
+        }
+        tr.accordion-row {
+            display: none;
+            background: #f8faff;
+        }
+        tr.accordion-row.open {
+            display: table-row;
+        }
+        tr.accordion-row > td {
+            padding: 0 18px 18px 18px !important;
+            border-bottom: 1px solid var(--border-card);
+        }
+
+        .accordion-tray {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 16px;
+            box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.03);
+            animation: slideFadeDown 0.22s ease-out;
+        }
+        @keyframes slideFadeDown {
+            from { opacity: 0; transform: translateY(-6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .accordion-tray-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding-bottom: 12px;
+            margin-bottom: 12px;
+            border-bottom: 1px dashed #e2e8f0;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .biz-cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+            gap: 12px;
+        }
+
+        .biz-mini-card {
+            border: 1px solid #e2e8f0;
+            border-left: 4px solid #10b981;
+            border-radius: 12px;
+            padding: 13px 14px;
+            background: #ffffff;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 10px;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        }
+        .biz-mini-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 18px rgba(15, 23, 42, 0.06);
+        }
+        .biz-mini-card.paused {
+            border-left-color: #ef4444;
+            background: #fffafa;
+        }
+
+        .biz-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 8px;
+        }
+        .biz-index-tag {
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: var(--indigo);
+            background: rgba(99, 102, 241, 0.1);
+            padding: 2px 7px;
+            border-radius: 999px;
+        }
+        .biz-card-meta {
+            font-size: 0.79rem;
+            color: var(--text-muted);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .biz-card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 9px;
+            border-top: 1px solid #f1f5f9;
+            font-size: 0.76rem;
+        }
+        .btn-card-action {
+            padding: 5px 10px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: var(--text-main);
+            transition: all 0.15s ease;
+        }
+        .btn-card-action:hover {
+            border-color: var(--indigo);
+            color: var(--indigo);
+            background: rgba(99, 102, 241, 0.06);
+        }
+
+        .toast-flotante {
+            position: fixed;
+            bottom: 22px;
+            right: 22px;
+            background: #0f172a;
+            color: #ffffff;
+            padding: 11px 16px;
+            border-radius: 12px;
+            font-size: 0.84rem;
+            font-weight: 500;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22);
+            z-index: 9999;
+            opacity: 0;
+            transform: translateY(10px);
+            pointer-events: none;
+            transition: all 0.22s ease;
+        }
+        .toast-flotante.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    </style>
 </head>
 <body>
-<!-- Sidebar Administración (misma estructura de la captura) -->
+<!-- Sidebar Administración -->
 <aside class="sidebar">
     <div>
         <div class="sidebar-brand">
@@ -49,7 +259,7 @@
         <p>Controla los planes contratados, valida comprobantes de pago y gestiona la vigencia de los comercios.</p>
     </div>
 
-    <!-- Tarjeta blanca principal con filtros y tabla vacía -->
+    <!-- Tarjeta blanca principal con filtros y tabla -->
     <div class="white-card">
         <span class="section-kicker">Listado y Control de Membresías</span>
 
@@ -59,7 +269,7 @@
                     id="buscador-admin"
                     class="form-control"
                     style="max-width: 300px;"
-                    placeholder="Buscar por cliente, correo o plan..."
+                    placeholder="Buscar por cliente, negocio o plan..."
             />
 
             <div class="filter-pills">
@@ -87,10 +297,8 @@
                 <tbody id="tbody-suscripciones">
                 <tr id="fila-vacia-admin">
                     <td colspan="7" style="padding: 44px 16px; text-align: center;">
-                        <strong style="display: block; font-size: 0.98rem; margin-bottom: 4px;">Sin suscripciones registradas</strong>
-                        <span style="color: var(--text-muted); font-size: 0.85rem;">
-                  Aquí aparecerán los clientes suscritos y pagos pendientes cuando se conecte la lógica.
-                </span>
+                        <strong style="display: block; font-size: 0.98rem; margin-bottom: 4px;">Cargando membresías...</strong>
+                        <span style="color: var(--text-muted); font-size: 0.85rem;">Sincronizando propietarios y comercios desde Firestore.</span>
                     </td>
                 </tr>
                 </tbody>
@@ -99,7 +307,7 @@
     </div>
 </main>
 
-<!-- Modal Admin: Asignar / Registrar suscripción (mismo diseño del formulario Agregar Negocio) -->
+<!-- Modal Admin: Asignar / Registrar suscripción -->
 <div id="modal-asignar-admin" class="modal-backdrop">
     <div class="modal-card">
         <span class="section-kicker">Asignación Manual de Plan</span>
@@ -107,16 +315,13 @@
 
         <div class="form-grid-2">
             <div class="form-group">
-                <label>UID o Correo del Cliente *</label>
-                <input type="text" id="admin-input-cliente" class="form-control" placeholder="Ej. cliente@correo.com" />
+                <label>UID del Cliente (Firebase) *</label>
+                <input type="text" id="admin-input-cliente" class="form-control" placeholder="Selecciona o escribe correo / UID..." />
             </div>
             <div class="form-group">
                 <label>Plan Asignado *</label>
                 <select id="admin-select-plan" class="form-control">
                     <option value="">Selecciona plan...</option>
-                    <option value="basico">Emprendedor Ruta ($9.99)</option>
-                    <option value="pro">Comercio Pro ($19.99)</option>
-                    <option value="premium">Destino Destacado ($34.99)</option>
                 </select>
             </div>
         </div>
@@ -142,7 +347,7 @@
     </div>
 </div>
 
-<!-- Drawer lateral Admin para revisar comprobante y cambiar estado -->
+<!-- Drawer lateral Admin para revisar y cambiar estado global -->
 <div id="drawer-backdrop" class="drawer-backdrop"></div>
 <aside id="drawer-detalle" class="drawer-panel">
     <div>
@@ -169,9 +374,9 @@
     </div>
 </aside>
 
-<!-- Plantilla de fila limpia para conectar Firestore después -->
+<!-- Plantilla de fila principal -->
 <template id="tpl-fila-admin">
-    <tr>
+    <tr class="fila-principal">
         <td>
             <strong data-field="cliente" style="display: block;"></strong>
             <small data-field="correo" style="color: var(--text-muted); font-size: 0.78rem;"></small>
@@ -185,7 +390,29 @@
             <button type="button" class="btn btn-soft btn-sm" data-action="revisar">Gestionar</button>
         </td>
     </tr>
+
 </template>
+<!-- Modal Admin: Advertencia de confirmación para pausar o activar comercio -->
+<div id="modal-confirmar-comercio" class="modal-backdrop">
+    <div class="modal-card" style="max-width: 440px;">
+        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px;">
+            <span id="confirm-comercio-icono" style="width: 38px; height: 38px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.15rem; font-weight: 700; flex-shrink: 0;">⚠</span>
+            <div>
+                <span id="confirm-comercio-kicker" class="section-kicker" style="margin-bottom: 2px;">Advertencia</span>
+                <h3 id="confirm-comercio-titulo" style="font-size: 1.12rem; margin: 0;">Confirmar acción</h3>
+            </div>
+        </div>
+
+        <p id="confirm-comercio-mensaje" style="color: var(--text-muted); font-size: 0.88rem; line-height: 1.5; margin: 12px 0 20px 0;"></p>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <button type="button" id="btn-cancelar-comercio" class="btn btn-outline">Cancelar</button>
+            <button type="button" id="btn-aceptar-comercio" class="btn btn-primary">Aceptar</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast-admin" class="toast-flotante"></div>
 
 <script src="/js/suscripciones-ui.js"></script>
 </body>

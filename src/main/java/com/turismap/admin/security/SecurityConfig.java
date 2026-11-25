@@ -84,7 +84,7 @@ public class SecurityConfig {
 
                                 // 7. API Administrativa exclusiva
                                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                                .requestMatchers(HttpMethod.GET, "/api/suscripciones").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.GET, "/api/suscripciones", "/api/suscripciones/clientes-disponibles").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.POST, "/api/suscripciones/asignar").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.PUT, "/api/suscripciones/**").hasRole("ADMIN")
 
