@@ -536,4 +536,4 @@ window.cargarSolicitudEnFormulario = function(solicitudId) {
 
     actualizarVistaPreviaEnVivo();
     cerrarModalSolicitudesAprobadas();
-};x
+};
