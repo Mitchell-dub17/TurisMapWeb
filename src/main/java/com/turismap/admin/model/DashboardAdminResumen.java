@@ -4,10 +4,20 @@ import java.util.List;
 
 public record DashboardAdminResumen(
         String departamento,
+        String etiquetaDepartamento,
+        String subtituloEncabezado,
+        String preguntaClave,
+        String tituloTendencia,
+        String subtituloTendencia,
+        String unidadTendencia,
+        String tituloTop,
+        String subtituloTop,
+        String etiquetaTopBadge,
+        String reglaNegocio,
         String generadoEn,
         boolean tieneDatos,
         ContadoresSemaforo contadoresSemaforo,
-        Kpis kpis,
+        List<KpiCard> kpis,
         TendenciaMensual tendenciaMensual,
         List<TopElemento> topElementos,
         DesgloseTactico desgloseTactico
@@ -21,17 +31,13 @@ public record DashboardAdminResumen(
     ) {
     }
 
-    public record Kpis(
-            KpiCard mrr,
-            KpiCard comercios,
-            KpiCard conversion,
-            KpiCard riesgo
-    ) {
-    }
-
     public record KpiCard(
+            String clave,
+            String titulo,
             Double valor,
             String valorFormateado,
+            String subtitulo,
+            String categoria,
             String semaforo,
             String etiquetaEstado,
             String detalle
@@ -39,8 +45,12 @@ public record DashboardAdminResumen(
     }
 
     public record TendenciaMensual(
+            String titulo,
+            String subtitulo,
             String etiquetaMetrica,
+            String unidad,
             double metaMensual,
+            String metaFormateada,
             List<PuntoMensual> meses
     ) {
     }
@@ -64,6 +74,8 @@ public record DashboardAdminResumen(
     }
 
     public record DesgloseTactico(
+            String titulo,
+            String subtitulo,
             String estadoGeneral,
             int totalFilas,
             List<FilaTactica> filas

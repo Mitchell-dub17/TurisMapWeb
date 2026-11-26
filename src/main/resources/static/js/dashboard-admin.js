@@ -3,6 +3,87 @@
 
     const API_RESUMEN_URL = '/api/admin/dashboard/resumen';
 
+    const FALLBACK_POR_DEPARTAMENTO = {
+        comercial: {
+            eyebrow: 'INTELIGENCIA DE NEGOCIOS · DIRECCIÓN COMERCIAL & PLANES',
+            subtituloEncabezado: 'Monitoreo ejecutivo de ingresos recurrentes (MRR), ticket promedio, adopción de planes destacados y pipeline.',
+            preguntaClave: 'Pregunta clave: ¿Alcanzamos la meta de ingresos recurrentes (MRR) e impulsamos los planes $15 y $25?',
+            tituloTendencia: 'Tendencia Temporal de Ingresos (MRR)',
+            subtituloTendencia: 'Ingresos recurrentes estimados de comercios publicados por mes frente a meta ($100)',
+            unidadTendencia: 'moneda',
+            tituloTop: 'Distribución por Plan',
+            subtituloTop: 'Participación de planes $25, $15 y $5 y municipio comercial líder',
+            etiquetaTopBadge: 'PLANES',
+            reglaNegocio: 'Impulsar migración a planes $15 y $25 y activar ingresos en revisión',
+            tituloTactico: 'Desglose Táctico Comercial y Pipeline',
+            subtituloTactico: 'Suscripciones activas e ingresos potenciales pendientes de activación',
+            kpis: [
+                { titulo: 'Ingresos Recurrentes (MRR)', valorFormateado: '$0.00', subtitulo: '0 comercios activos · Meta $150', categoria: 'MRR' },
+                { titulo: 'Ticket Promedio por Comercio', valorFormateado: '$0.00', subtitulo: 'Sin comercios activos · Meta ≥ $15', categoria: 'Ticket' },
+                { titulo: 'Comercios en Planes Destacados', valorFormateado: '0 (0%)', subtitulo: 'Planes $15 y $25 · Meta ≥ 50%', categoria: 'Planes' },
+                { titulo: 'Ingreso Potencial en Revisión', valorFormateado: '$0.00', subtitulo: '0 solicitudes pendientes en cola', categoria: 'Pipeline' }
+            ],
+            top: [
+                { etiqueta: 'Plan Socio Premium ($25)', cantidad: 0, porcentaje: 0, resumen: '0 (0%)' },
+                { etiqueta: 'Plan Socio TurisMap ($15)', cantidad: 0, porcentaje: 0, resumen: '0 (0%)' },
+                { etiqueta: 'Plan Presencia Básica ($5)', cantidad: 0, porcentaje: 0, resumen: '0 (0%)' },
+                { etiqueta: 'Municipio Líder en Ruta', cantidad: 0, porcentaje: 0, resumen: '0 (0%)' }
+            ]
+        },
+        operaciones: {
+            eyebrow: 'INTELIGENCIA DE NEGOCIOS · OPERACIONES & APROBACIONES',
+            subtituloEncabezado: 'Control del embudo de solicitudes, tiempos de respuesta SLA (< 24h) y atención prioritaria Plan $25 (< 12h).',
+            preguntaClave: 'Pregunta clave: ¿Aprobamos las solicitudes dentro del SLA operativo sin estancar planes prioritarios?',
+            tituloTendencia: 'Tendencia Temporal de Solicitudes',
+            subtituloTendencia: 'Solicitudes de comercios recibidas por mes frente a meta operativa (5/mes)',
+            unidadTendencia: 'entero',
+            tituloTop: 'Estado de Solicitudes',
+            subtituloTop: 'Distribución del embudo de revisión y prioridad SLA',
+            etiquetaTopBadge: 'SLA',
+            reglaNegocio: 'Priorizar revisión Plan $25 (< 12h) y resolver cola general (< 24h)',
+            tituloTactico: 'Desglose Táctico de Solicitudes y SLA',
+            subtituloTactico: 'Cola de revisión ordenada por severidad de espera y prioridad comercial',
+            kpis: [
+                { titulo: 'Tasa de Aprobación', valorFormateado: '0.0%', subtitulo: '0 solicitudes registradas · Meta ≥ 90%', categoria: 'Conversión' },
+                { titulo: 'Solicitudes Estancadas (>24h)', valorFormateado: '0', subtitulo: 'Máximo permitido: 1 · Dentro de SLA', categoria: 'SLA' },
+                { titulo: 'Prioritarias en Espera (Plan $25)', valorFormateado: '0', subtitulo: 'Sin pendientes Plan $25 · SLA < 12h', categoria: 'Plan $25' },
+                { titulo: 'Solicitudes Pendientes Totales', valorFormateado: '0', subtitulo: 'Cola al día · Meta espera < 12h', categoria: 'Cola' }
+            ],
+            top: [
+                { etiqueta: 'Solicitudes Plan $25 (Prioridad <12h)', cantidad: 0, porcentaje: 0, resumen: '0 (0%)' },
+                { etiqueta: 'Solicitudes Aprobadas / Publicadas', cantidad: 0, porcentaje: 0, resumen: '0 (0%)' },
+                { etiqueta: 'Solicitudes Pendientes de Revisión', cantidad: 0, porcentaje: 0, resumen: '0 (0%)' },
+                { etiqueta: 'Solicitudes Rechazadas', cantidad: 0, porcentaje: 0, resumen: '0 (0%)' }
+            ]
+        },
+        adquisicion: {
+            eyebrow: 'INTELIGENCIA DE NEGOCIOS · ADQUISICIÓN & MUNICIPIOS',
+            subtituloEncabezado: 'Expansión territorial en municipios registrados, presencia activa en mapa y calidad de coordenadas GPS.',
+            preguntaClave: 'Pregunta clave: ¿Cubrimos todos los municipios del catálogo con comercios activos y georreferenciados?',
+            tituloTendencia: 'Tendencia Temporal de Altas de Comercios',
+            subtituloTendencia: 'Comercios incorporados al directorio por mes frente a meta de captación (4/mes)',
+            unidadTendencia: 'entero',
+            tituloTop: 'Top Municipios',
+            subtituloTop: 'Concentración territorial de comercios activos en la ruta',
+            etiquetaTopBadge: 'TOP 4',
+            reglaNegocio: 'Garantizar coordenadas GPS válidas en el 100% de comercios publicados',
+            tituloTactico: 'Desglose Táctico Territorial y Cobertura GPS',
+            subtituloTactico: 'Estado de publicación en mapa, georreferenciación y cobertura municipal',
+            kpis: [
+                { titulo: 'Comercios Activos en Mapa', valorFormateado: '0', subtitulo: 'Sin comercios registrados', categoria: 'Directorio' },
+                { titulo: 'Municipios Cubiertos', valorFormateado: '0 / 0', subtitulo: 'Colección lugares sin registros', categoria: 'Territorio' },
+                { titulo: 'Cobertura Georreferenciada', valorFormateado: '0.0%', subtitulo: 'Sin comercios activos · Meta 100%', categoria: 'GPS' },
+                { titulo: 'Nuevos Registros (últimos 30 días)', valorFormateado: '0', subtitulo: 'Altas últimos 30 días · Meta ≥ 4', categoria: 'Altas 30d' }
+            ],
+            top: [
+                { etiqueta: 'Sin municipios registrados', cantidad: 0, porcentaje: 0, resumen: '0 (0%)' },
+                { etiqueta: 'Sin municipios registrados', cantidad: 0, porcentaje: 0, resumen: '0 (0%)' },
+                { etiqueta: 'Sin municipios registrados', cantidad: 0, porcentaje: 0, resumen: '0 (0%)' },
+                { etiqueta: 'Sin municipios registrados', cantidad: 0, porcentaje: 0, resumen: '0 (0%)' }
+            ]
+        }
+    };
+
     const estado = {
         departamento: 'comercial',
         semaforo: 'all',
@@ -22,8 +103,9 @@
         inicializarReferenciasDom();
         inicializarEventos();
 
-        const deptInicial = dom.selectDepartamento ? dom.selectDepartamento.value : 'comercial';
-        estado.departamento = deptInicial || 'comercial';
+        const deptInicial = normalizarDepartamento(dom.selectDepartamento ? dom.selectDepartamento.value : 'comercial');
+        estado.departamento = deptInicial;
+        actualizarBotonesSemaforo(estado.semaforo);
         cargarResumen(estado.departamento);
     });
 
@@ -54,6 +136,10 @@
     window.cerrarSesion = cerrarSesion;
 
     function inicializarReferenciasDom() {
+        dom.eyebrow = document.getElementById('bi-admin-eyebrow');
+        dom.headerSubtitle = document.getElementById('bi-admin-header-subtitle');
+        dom.question = document.getElementById('bi-admin-question');
+
         dom.selectDepartamento = document.getElementById('bi-admin-departamento');
         dom.grupoSemaforo = document.getElementById('bi-admin-semaforo-filtros');
         dom.countOk = document.getElementById('bi-admin-count-ok');
@@ -61,15 +147,35 @@
         dom.countRisk = document.getElementById('bi-admin-count-risk');
 
         dom.kpiGrid = document.getElementById('bi-admin-kpi-grid');
-        dom.kpiIngresos = document.getElementById('bi-kpi-ingresos');
-        dom.kpiComercios = document.getElementById('bi-kpi-comercios');
-        dom.kpiConversion = document.getElementById('bi-kpi-conversion');
-        dom.kpiEstancadas = document.getElementById('bi-kpi-estancadas');
+        dom.kpiCards = dom.kpiGrid
+            ? Array.from(dom.kpiGrid.querySelectorAll('.bi-kpi-card')).slice(0, 4).map((card) => {
+                const footerSpans = card.querySelectorAll('.bi-kpi-footer span');
+                return {
+                    card,
+                    pill: card.querySelector('.status-pill'),
+                    title: card.querySelector('.bi-kpi-title'),
+                    value: card.querySelector('.bi-kpi-value'),
+                    sub: footerSpans[0] || null,
+                    cat: footerSpans[1] || null
+                };
+            })
+            : [];
 
+        dom.trendTitle = document.getElementById('bi-admin-trend-title');
+        dom.trendSubtitle = document.getElementById('bi-admin-trend-subtitle');
+        dom.trendLegendReal = document.getElementById('bi-admin-trend-legend-real');
+        dom.trendLegendMeta = document.getElementById('bi-admin-trend-legend-meta');
         dom.trendBars = document.getElementById('bi-admin-trend-bars');
         dom.trendLabels = document.getElementById('bi-admin-trend-labels');
-        dom.topList = document.getElementById('bi-admin-top-list');
 
+        dom.topTitle = document.getElementById('bi-admin-top-title');
+        dom.topSubtitle = document.getElementById('bi-admin-top-subtitle');
+        dom.topBadge = document.getElementById('bi-admin-top-badge');
+        dom.topList = document.getElementById('bi-admin-top-list');
+        dom.ruleText = document.getElementById('bi-admin-rule-text');
+
+        dom.tacticalTitle = document.getElementById('bi-admin-tactical-title');
+        dom.tacticalSubtitle = document.getElementById('bi-admin-tactical-subtitle');
         dom.tacticalStatus = document.getElementById('bi-admin-tactical-status');
         dom.tacticalBody = document.getElementById('bi-admin-tactical-body');
         dom.modalReglas = document.getElementById('modal-bi-reglas-admin');
@@ -78,7 +184,7 @@
     function inicializarEventos() {
         if (dom.selectDepartamento) {
             dom.selectDepartamento.addEventListener('change', (event) => {
-                const nuevoDept = event.target.value || 'comercial';
+                const nuevoDept = normalizarDepartamento(event.target.value);
                 estado.departamento = nuevoDept;
                 cargarResumen(nuevoDept);
             });
@@ -90,10 +196,7 @@
                 if (!boton) {
                     return;
                 }
-                const nuevoEstado = boton.getAttribute('data-bi-status') || 'all';
-                if (nuevoEstado === estado.semaforo) {
-                    return;
-                }
+                const nuevoEstado = normalizarFiltroSemaforo(boton.getAttribute('data-bi-status'));
                 estado.semaforo = nuevoEstado;
                 actualizarBotonesSemaforo(nuevoEstado);
 
@@ -122,17 +225,20 @@
         if (!dom.grupoSemaforo) {
             return;
         }
+        const filtro = normalizarFiltroSemaforo(statusActivo);
         dom.grupoSemaforo.querySelectorAll('[data-bi-status]').forEach((btn) => {
-            const esActivo = btn.getAttribute('data-bi-status') === statusActivo;
+            const esActivo = btn.getAttribute('data-bi-status') === filtro;
             btn.classList.toggle('active', esActivo);
         });
     }
 
-    async function cargarResumen(departamento) {
+    async function cargarResumen(departamentoSolicitado) {
         if (!verificarSesionAdmin()) {
             cerrarSesion();
             return;
         }
+
+        const departamento = normalizarDepartamento(departamentoSolicitado);
 
         if (estado.controladorActual) {
             estado.controladorActual.abort();
@@ -142,13 +248,14 @@
         estado.controladorActual = controlador;
         const secuencia = ++estado.secuenciaSolicitud;
 
-        renderizarEstadoCarga();
+        renderizarEstadoCarga(departamento);
 
         try {
             const token = localStorage.getItem('token');
             const url = `${API_RESUMEN_URL}?departamento=${encodeURIComponent(departamento)}`;
             const respuesta = await fetch(url, {
                 method: 'GET',
+                cache: 'no-store',
                 headers: {
                     'Authorization': `Bearer ${token}`,
                     'Accept': 'application/json'
@@ -175,7 +282,7 @@
                 } catch (_) {
                     // Mantener mensaje por defecto si el cuerpo no es JSON
                 }
-                renderizarEstadoError(mensajePermisos);
+                renderizarEstadoError(mensajePermisos, departamento);
                 return;
             }
 
@@ -210,7 +317,10 @@
                 return;
             }
             console.error('Error al cargar el dashboard administrativo:', error);
-            renderizarEstadoError(error && error.message ? error.message : 'No se pudo conectar con el servidor.');
+            renderizarEstadoError(
+                error && error.message ? error.message : 'No se pudo conectar con el servidor.',
+                departamento
+            );
         } finally {
             if (estado.controladorActual === controlador) {
                 estado.controladorActual = null;
@@ -222,27 +332,33 @@
     // ESTADOS DE UI: CARGA, ERROR Y RESUMEN COMPLETO
     // =========================================================================
 
-    function renderizarEstadoCarga() {
+    function renderizarEstadoCarga(departamento) {
+        const fb = obtenerFallbackDepartamento(departamento);
+
+        if (dom.eyebrow) dom.eyebrow.textContent = fb.eyebrow;
+        if (dom.headerSubtitle) dom.headerSubtitle.textContent = fb.subtituloEncabezado;
+        if (dom.question) dom.question.textContent = fb.preguntaClave;
+
         if (dom.tacticalStatus) {
             dom.tacticalStatus.textContent = 'CARGANDO...';
         }
 
-        if (!estado.ultimoResumen) {
-            ['mrr', 'comercios', 'conversion', 'riesgo'].forEach((clave) => {
-                actualizarPillKpi(clave, 'empty', 'Cargando...');
-            });
-        }
+        dom.kpiCards.forEach((slot) => {
+            actualizarPillElemento(slot.pill, 'empty', 'Cargando...');
+        });
 
         renderizarFilaMensajeTabla('Cargando métricas e indicadores desde Firebase Firestore...');
     }
 
-    function renderizarEstadoError(mensaje) {
+    function renderizarEstadoError(mensaje, departamento) {
+        const dept = normalizarDepartamento(departamento || estado.departamento);
+
         if (dom.tacticalStatus) {
             dom.tacticalStatus.textContent = 'ERROR DE CARGA';
         }
 
-        if (!estado.ultimoResumen) {
-            aplicarKpisVacios();
+        if (!estado.ultimoResumen || normalizarDepartamento(estado.ultimoResumen.departamento) !== dept) {
+            aplicarVistaPorDefecto(dept);
         }
 
         if (!dom.tacticalBody) {
@@ -277,20 +393,41 @@
 
     function renderizarResumen(resumen) {
         if (!resumen || typeof resumen !== 'object') {
-            renderizarEstadoError('La respuesta del servidor no tiene un formato válido.');
+            renderizarEstadoError('La respuesta del servidor no tiene un formato válido.', estado.departamento);
             return;
         }
 
+        const dept = normalizarDepartamento(resumen.departamento || estado.departamento);
+        estado.departamento = dept;
+        if (dom.selectDepartamento && dom.selectDepartamento.value !== dept) {
+            dom.selectDepartamento.value = dept;
+        }
+
+        renderizarEncabezado(resumen, dept);
         renderizarContadoresSemaforo(resumen.contadoresSemaforo);
-        renderizarKpis(resumen.kpis, Boolean(resumen.tieneDatos));
-        renderizarTendenciaMensual(resumen.tendenciaMensual);
-        renderizarTopElementos(resumen.topElementos);
-        renderizarTablaTactica(resumen);
+        actualizarBotonesSemaforo(estado.semaforo);
+        renderizarKpis(resumen.kpis, dept);
+        renderizarTendenciaMensual(resumen, dept);
+        renderizarTopElementos(resumen, dept);
+        renderizarTablaTactica(resumen, dept);
     }
 
     // =========================================================================
     // RENDERIZADO POR SECCIÓN (100% DOM SEGURO CONTRA XSS)
     // =========================================================================
+
+    function renderizarEncabezado(resumen, dept) {
+        const fb = obtenerFallbackDepartamento(dept);
+        if (dom.eyebrow) {
+            dom.eyebrow.textContent = textoSeguro(resumen.etiquetaDepartamento, fb.eyebrow);
+        }
+        if (dom.headerSubtitle) {
+            dom.headerSubtitle.textContent = textoSeguro(resumen.subtituloEncabezado, fb.subtituloEncabezado);
+        }
+        if (dom.question) {
+            dom.question.textContent = textoSeguro(resumen.preguntaClave, fb.preguntaClave);
+        }
+    }
 
     function renderizarContadoresSemaforo(contadores) {
         const ok = enteroSeguro(contadores && contadores.ok, 0);
@@ -302,80 +439,113 @@
         if (dom.countRisk) dom.countRisk.textContent = String(risk);
     }
 
-    function aplicarKpisVacios() {
-        if (dom.kpiIngresos) dom.kpiIngresos.textContent = '$0.00';
-        if (dom.kpiComercios) dom.kpiComercios.textContent = '0';
-        if (dom.kpiConversion) dom.kpiConversion.textContent = '—';
-        if (dom.kpiEstancadas) dom.kpiEstancadas.textContent = '0';
+    function aplicarVistaPorDefecto(dept) {
+        const fb = obtenerFallbackDepartamento(dept);
+        renderizarEncabezado({}, dept);
+        renderizarContadoresSemaforo({ ok: 0, warn: 0, risk: 0 });
+        renderizarKpis([], dept);
+        renderizarTendenciaMensual({ unidadTendencia: fb.unidadTendencia }, dept);
+        renderizarTopElementos({ topElementos: fb.top }, dept);
+    }
 
-        ['mrr', 'comercios', 'conversion', 'riesgo'].forEach((clave) => {
-            actualizarPillKpi(clave, 'empty', 'Sin datos');
+    function renderizarKpis(kpisLista, dept) {
+        const fb = obtenerFallbackDepartamento(dept);
+        const lista = Array.isArray(kpisLista) ? kpisLista : [];
+
+        dom.kpiCards.forEach((slot, idx) => {
+            const kpiData = lista[idx] || null;
+            const kpiFallback = fb.kpis[idx] || fb.kpis[0];
+
+            const titulo = textoSeguro(kpiData && kpiData.titulo, kpiFallback.titulo);
+            const valorTexto = textoSeguro(kpiData && kpiData.valorFormateado, kpiFallback.valorFormateado);
+            const subtitulo = textoSeguro(kpiData && kpiData.subtitulo, kpiFallback.subtitulo);
+            const categoria = textoSeguro(kpiData && kpiData.categoria, kpiFallback.categoria);
+            const semaforo = normalizarSemaforo(kpiData && kpiData.semaforo);
+            const etiquetaEstado = textoSeguro(
+                kpiData && kpiData.etiquetaEstado,
+                kpiData ? etiquetaPorSemaforo(semaforo) : 'Sin datos'
+            );
+
+            if (slot.title) {
+                slot.title.textContent = titulo;
+            }
+            if (slot.value) {
+                slot.value.textContent = valorTexto;
+                if (kpiData && typeof kpiData.detalle === 'string' && kpiData.detalle.trim()) {
+                    slot.value.title = kpiData.detalle.trim();
+                } else {
+                    slot.value.removeAttribute('title');
+                }
+            }
+            if (slot.sub) {
+                slot.sub.textContent = subtitulo;
+            }
+            if (slot.cat) {
+                slot.cat.textContent = categoria;
+            }
+
+            actualizarPillElemento(slot.pill, semaforo, etiquetaEstado);
         });
     }
 
-    function renderizarKpis(kpis, tieneDatos) {
-        if (!kpis || !tieneDatos) {
-            aplicarKpisVacios();
-            return;
-        }
-
-        actualizarTarjetaKpi('mrr', dom.kpiIngresos, kpis.mrr, '$0.00');
-        actualizarTarjetaKpi('comercios', dom.kpiComercios, kpis.comercios, '0');
-        actualizarTarjetaKpi('conversion', dom.kpiConversion, kpis.conversion, '—');
-        actualizarTarjetaKpi('riesgo', dom.kpiEstancadas, kpis.riesgo, '0');
-    }
-
-    function actualizarTarjetaKpi(claveKpi, elementoValor, kpiData, valorPorDefecto) {
-        const valorTexto = textoSeguro(kpiData && kpiData.valorFormateado, valorPorDefecto);
-        const semaforo = normalizarSemaforo(kpiData && kpiData.semaforo);
-        const etiqueta = textoSeguro(kpiData && kpiData.etiquetaEstado, 'Sin datos');
-
-        if (elementoValor) {
-            elementoValor.textContent = valorTexto;
-            if (kpiData && typeof kpiData.detalle === 'string' && kpiData.detalle.trim()) {
-                elementoValor.title = kpiData.detalle.trim();
-            } else {
-                elementoValor.removeAttribute('title');
-            }
-        }
-
-        actualizarPillKpi(claveKpi, semaforo, etiqueta);
-    }
-
-    function actualizarPillKpi(claveKpi, semaforo, etiqueta) {
-        if (!dom.kpiGrid) {
-            return;
-        }
-        const tarjeta = dom.kpiGrid.querySelector(`[data-bi-kpi="${claveKpi}"]`);
-        if (!tarjeta) {
-            return;
-        }
-        const pill = tarjeta.querySelector('.status-pill');
+    function actualizarPillElemento(pill, semaforo, etiqueta) {
         if (!pill) {
             return;
         }
-
         pill.className = `status-pill ${clasePillPorSemaforo(semaforo)}`;
         const dot = document.createElement('span');
         dot.className = 'status-dot';
         pill.replaceChildren(dot, document.createTextNode(etiqueta));
     }
 
-    function renderizarTendenciaMensual(tendencia) {
+    function renderizarTendenciaMensual(resumen, dept) {
+        const fb = obtenerFallbackDepartamento(dept);
+        const tendencia = resumen && resumen.tendenciaMensual ? resumen.tendenciaMensual : null;
+
+        const titulo = textoSeguro(
+            (resumen && resumen.tituloTendencia) || (tendencia && tendencia.titulo),
+            fb.tituloTendencia
+        );
+        const subtitulo = textoSeguro(
+            (resumen && resumen.subtituloTendencia) || (tendencia && tendencia.subtitulo),
+            fb.subtituloTendencia
+        );
+        const unidad = textoSeguro(
+            (resumen && resumen.unidadTendencia) || (tendencia && tendencia.unidad),
+            fb.unidadTendencia
+        );
+        const esMoneda = unidad === 'moneda';
+
+        if (dom.trendTitle) {
+            dom.trendTitle.textContent = titulo;
+        }
+        if (dom.trendSubtitle) {
+            dom.trendSubtitle.textContent = subtitulo;
+        }
+        if (dom.trendLegendReal) {
+            dom.trendLegendReal.textContent = esMoneda
+                ? '■ Ingresos'
+                : (dept === 'operaciones' ? '■ Solicitudes' : '■ Comercios');
+        }
+        if (dom.trendLegendMeta) {
+            const metaTexto = textoSeguro(tendencia && tendencia.metaFormateada, '');
+            dom.trendLegendMeta.textContent = metaTexto ? `┄ Meta (${metaTexto})` : '┄ Meta';
+        }
+
         if (!dom.trendBars || !dom.trendLabels) {
             return;
         }
 
         const meses = Array.isArray(tendencia && tendencia.meses) && tendencia.meses.length === 6
             ? tendencia.meses
-            : crearMesesVacios();
+            : crearMesesVacios(esMoneda);
 
         const fragmentosBarras = document.createDocumentFragment();
         const fragmentosLabels = document.createDocumentFragment();
 
         meses.forEach((punto, idx) => {
             const valorNum = numeroSeguro(punto && punto.valor, 0);
-            const valorTexto = textoSeguro(punto && punto.valorFormateado, '0');
+            const valorTexto = formatearEtiquetaBarra(valorNum, esMoneda, punto && punto.valorFormateado);
             const etiquetaMes = textoSeguro(punto && punto.etiqueta, `Mes ${idx + 1}`);
             const pct = limitar(enteroSeguro(punto && punto.porcentajeBarra, 8), 8, 100);
 
@@ -390,7 +560,8 @@
             fill.className = valorNum > 0 ? 'bi-bar-fill has-data' : 'bi-bar-fill';
             fill.style.height = `${pct}%`;
             if (punto && punto.claveMes) {
-                fill.title = `${etiquetaMes} (${punto.claveMes}): ${valorTexto}`;
+                const estadoMeta = punto.cumpleMeta ? 'En meta' : 'Bajo meta';
+                fill.title = `${etiquetaMes} (${punto.claveMes}): ${valorTexto} · ${estadoMeta}`;
             }
 
             col.append(spanVal, fill);
@@ -405,25 +576,36 @@
         dom.trendLabels.replaceChildren(fragmentosLabels);
     }
 
-    function renderizarTopElementos(topElementos) {
+    function renderizarTopElementos(resumen, dept) {
+        const fb = obtenerFallbackDepartamento(dept);
+
+        if (dom.topTitle) {
+            dom.topTitle.textContent = textoSeguro(resumen && resumen.tituloTop, fb.tituloTop);
+        }
+        if (dom.topSubtitle) {
+            dom.topSubtitle.textContent = textoSeguro(resumen && resumen.subtituloTop, fb.subtituloTop);
+        }
+        if (dom.topBadge) {
+            dom.topBadge.textContent = textoSeguro(resumen && resumen.etiquetaTopBadge, fb.etiquetaTopBadge);
+        }
+        if (dom.ruleText) {
+            dom.ruleText.textContent = textoSeguro(resumen && resumen.reglaNegocio, fb.reglaNegocio);
+        }
+
         if (!dom.topList) {
             return;
         }
 
-        const elementos = Array.isArray(topElementos) && topElementos.length > 0
+        const topElementos = resumen && Array.isArray(resumen.topElementos) ? resumen.topElementos : null;
+        const elementos = topElementos && topElementos.length > 0
             ? topElementos.slice(0, 4)
-            : [
-                { etiqueta: 'Plan Socio Premium ($25)', cantidad: 0, porcentaje: 0, resumen: '0 (0%)' },
-                { etiqueta: 'Plan Socio TurisMap ($15)', cantidad: 0, porcentaje: 0, resumen: '0 (0%)' },
-                { etiqueta: 'Plan Presencia Básica ($5)', cantidad: 0, porcentaje: 0, resumen: '0 (0%)' },
-                { etiqueta: 'Municipio Líder en Ruta', cantidad: 0, porcentaje: 0, resumen: '0 (0%)' }
-            ];
+            : fb.top;
 
         const fragmento = document.createDocumentFragment();
         elementos.forEach((item) => {
             const pct = limitar(numeroSeguro(item && item.porcentaje, 0), 0, 100);
             const etiqueta = textoSeguro(item && item.etiqueta, 'Sin categoría');
-            const resumen = textoSeguro(item && item.resumen, `${enteroSeguro(item && item.cantidad, 0)} (0%)`);
+            const resumenTexto = textoSeguro(item && item.resumen, `${enteroSeguro(item && item.cantidad, 0)} (0%)`);
 
             const row = document.createElement('div');
 
@@ -434,7 +616,7 @@
             spanNombre.textContent = etiqueta;
 
             const spanResumen = document.createElement('span');
-            spanResumen.textContent = resumen;
+            spanResumen.textContent = resumenTexto;
 
             head.append(spanNombre, spanResumen);
 
@@ -453,9 +635,18 @@
         dom.topList.replaceChildren(fragmento);
     }
 
-    function renderizarTablaTactica(resumen) {
+    function renderizarTablaTactica(resumen, deptExplicito) {
+        const dept = normalizarDepartamento(deptExplicito || (resumen && resumen.departamento) || estado.departamento);
+        const fb = obtenerFallbackDepartamento(dept);
         const desglose = resumen && resumen.desgloseTactico ? resumen.desgloseTactico : null;
         const todasLasFilas = Array.isArray(desglose && desglose.filas) ? desglose.filas : [];
+
+        if (dom.tacticalTitle) {
+            dom.tacticalTitle.textContent = textoSeguro(desglose && desglose.titulo, fb.tituloTactico);
+        }
+        if (dom.tacticalSubtitle) {
+            dom.tacticalSubtitle.textContent = textoSeguro(desglose && desglose.subtitulo, fb.subtituloTactico);
+        }
 
         if (dom.tacticalStatus) {
             const estadoTexto = textoSeguro(
@@ -471,18 +662,19 @@
 
         if (todasLasFilas.length === 0) {
             renderizarFilaMensajeTabla(
-                'No existen registros de comercios ni solicitudes en Firestore para mostrar todavía.'
+                'No existen registros en Firestore para este departamento todavía.'
             );
             return;
         }
 
-        const filasFiltradas = estado.semaforo === 'all'
+        const filtroActivo = normalizarFiltroSemaforo(estado.semaforo);
+        const filasFiltradas = filtroActivo === 'all'
             ? todasLasFilas
-            : todasLasFilas.filter((f) => normalizarSemaforo(f && f.semaforo) === estado.semaforo);
+            : todasLasFilas.filter((f) => normalizarSemaforo(f && f.semaforo) === filtroActivo);
 
         if (filasFiltradas.length === 0) {
             renderizarFilaMensajeTabla(
-                'No hay registros que coincidan con el filtro de semaforización seleccionado.'
+                'No hay registros en este departamento que coincidan con el filtro de semaforización seleccionado.'
             );
             return;
         }
@@ -540,7 +732,7 @@
         pill.className = `status-pill ${clasePillPorSemaforo(semaforo)}`;
         const dot = document.createElement('span');
         dot.className = 'status-dot';
-        pill.append(dot, document.createTextNode(textoSeguro(fila && fila.etiquetaSemaforo, 'Sin datos')));
+        pill.append(dot, document.createTextNode(textoSeguro(fila && fila.etiquetaSemaforo, etiquetaPorSemaforo(semaforo))));
 
         const accion = document.createElement('span');
         accion.className = 'bi-tactical-action';
@@ -569,15 +761,53 @@
     // UTILIDADES DEFENSIVAS
     // =========================================================================
 
-    function crearMesesVacios() {
+    function normalizarDepartamento(valor) {
+        const limpio = typeof valor === 'string'
+            ? valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+            : '';
+        if (limpio.startsWith('operacion')) {
+            return 'operaciones';
+        }
+        if (limpio.startsWith('adquisicion')) {
+            return 'adquisicion';
+        }
+        return 'comercial';
+    }
+
+    function obtenerFallbackDepartamento(dept) {
+        return FALLBACK_POR_DEPARTAMENTO[normalizarDepartamento(dept)] || FALLBACK_POR_DEPARTAMENTO.comercial;
+    }
+
+    function formatearEtiquetaBarra(valorNum, esMoneda, textoServidor) {
+        if (esMoneda) {
+            if (typeof textoServidor === 'string' && textoServidor.trim().startsWith('$')) {
+                return textoServidor.trim();
+            }
+            if (!Number.isFinite(valorNum) || valorNum === 0) {
+                return '$0';
+            }
+            return Number.isInteger(valorNum) ? `$${valorNum}` : `$${valorNum.toFixed(2)}`;
+        }
+        return String(Math.max(0, Math.round(Number.isFinite(valorNum) ? valorNum : 0)));
+    }
+
+    function crearMesesVacios(esMoneda) {
+        const ceroTexto = esMoneda ? '$0' : '0';
         return Array.from({ length: 6 }, (_, i) => ({
             claveMes: '',
             etiqueta: `Mes ${i + 1}`,
             valor: 0,
-            valorFormateado: '0',
+            valorFormateado: ceroTexto,
             porcentajeBarra: 8,
             cumpleMeta: false
         }));
+    }
+
+    function normalizarFiltroSemaforo(valor) {
+        if (valor === 'ok' || valor === 'warn' || valor === 'risk') {
+            return valor;
+        }
+        return 'all';
     }
 
     function normalizarSemaforo(valor) {
@@ -585,6 +815,19 @@
             return valor;
         }
         return 'empty';
+    }
+
+    function etiquetaPorSemaforo(semaforo) {
+        switch (semaforo) {
+            case 'ok':
+                return 'En Meta';
+            case 'warn':
+                return 'Observación';
+            case 'risk':
+                return 'Riesgo SLA';
+            default:
+                return 'Sin datos';
+        }
     }
 
     function clasePillPorSemaforo(semaforo) {

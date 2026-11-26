@@ -11,7 +11,6 @@ import com.turismap.admin.model.DashboardAdminResumen.ContadoresSemaforo;
 import com.turismap.admin.model.DashboardAdminResumen.DesgloseTactico;
 import com.turismap.admin.model.DashboardAdminResumen.FilaTactica;
 import com.turismap.admin.model.DashboardAdminResumen.KpiCard;
-import com.turismap.admin.model.DashboardAdminResumen.Kpis;
 import com.turismap.admin.model.DashboardAdminResumen.PuntoMensual;
 import com.turismap.admin.model.DashboardAdminResumen.TendenciaMensual;
 import com.turismap.admin.model.DashboardAdminResumen.TopElemento;
@@ -33,10 +32,12 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 
 @Slf4j
@@ -53,15 +54,21 @@ public class DashboardAdminService {
     private static final String DEPT_OPERACIONES = "operaciones";
     private static final String DEPT_ADQUISICION = "adquisicion";
 
+    private static final String UNIDAD_MONEDA = "moneda";
+    private static final String UNIDAD_ENTERO = "entero";
+
     private static final String PLAN_BASICO_ID = "presencia_basica";
     private static final String PLAN_SOCIO_ID = "socio_turismap";
     private static final String PLAN_PREMIUM_ID = "socio_premium";
 
     private static final double META_MRR_ACTIVO = 150.0;
+    private static final double META_TICKET_PROMEDIO = 15.0;
+    private static final double META_PLANES_DESTACADOS_PCT = 50.0;
     private static final double META_TASA_APROBACION = 90.0;
     private static final int MAX_ESTANCADAS_SLA = 1;
     private static final double HORAS_SLA_OBSERVACION = 12.0;
     private static final double HORAS_SLA_CRITICO = 24.0;
+    private static final double PRECIO_PLAN_DESTACADO = 15.0;
     private static final double PRECIO_PLAN_PRIORITARIO = 25.0;
 
     private static final double META_MENSUAL_COMERCIAL = 100.0;
@@ -124,12 +131,13 @@ public class DashboardAdminService {
 
         List<ComercioInterno> comercios = mapearComercios(comerciosSnap, catalogoPlanes, catalogoLugares, solicitudesPorId);
 
-        boolean tieneDatos = !comercios.isEmpty() || !solicitudes.isEmpty();
+        boolean tieneDatos = !comercios.isEmpty() || !solicitudes.isEmpty() || !catalogoLugares.porId().isEmpty();
 
-        Kpis kpis = calcularKpis(comercios, solicitudes, tieneDatos);
-        TendenciaMensual tendencia = calcularTendenciaMensual(departamento, comercios, solicitudes, ahora);
+        ContextoVista contexto = construirContextoVista(departamento);
+        List<KpiCard> kpis = calcularKpisPorDepartamento(departamento, comercios, solicitudes, catalogoLugares, ahora);
+        TendenciaMensual tendencia = calcularTendenciaMensual(departamento, contexto, comercios, solicitudes, ahora);
         List<TopElemento> topElementos = calcularTopElementos(departamento, comercios, solicitudes, catalogoLugares);
-        List<FilaTactica> filas = construirFilasTacticas(departamento, comercios, solicitudes);
+        List<FilaTactica> filas = construirFilasTacticas(departamento, comercios, solicitudes, catalogoLugares);
 
         int ok = 0;
         int warn = 0;
@@ -157,10 +165,26 @@ public class DashboardAdminService {
             estadoGeneral = "EN META";
         }
 
-        DesgloseTactico desgloseTactico = new DesgloseTactico(estadoGeneral, filas.size(), filas);
+        DesgloseTactico desgloseTactico = new DesgloseTactico(
+                contexto.tituloTactico(),
+                contexto.subtituloTactico(),
+                estadoGeneral,
+                filas.size(),
+                filas
+        );
 
         return new DashboardAdminResumen(
                 departamento,
+                contexto.etiquetaDepartamento(),
+                contexto.subtituloEncabezado(),
+                contexto.preguntaClave(),
+                tendencia.titulo(),
+                tendencia.subtitulo(),
+                tendencia.unidad(),
+                contexto.tituloTop(),
+                contexto.subtituloTop(),
+                contexto.etiquetaTopBadge(),
+                contexto.reglaNegocio(),
                 ahora.toString(),
                 tieneDatos,
                 contadores,
@@ -168,6 +192,58 @@ public class DashboardAdminService {
                 tendencia,
                 topElementos,
                 desgloseTactico
+        );
+    }
+
+    // =========================================================================
+    // CONTEXTO TEXTUAL POR DEPARTAMENTO
+    // =========================================================================
+
+    private ContextoVista construirContextoVista(String departamento) {
+        if (DEPT_OPERACIONES.equals(departamento)) {
+            return new ContextoVista(
+                    "INTELIGENCIA DE NEGOCIOS · OPERACIONES & APROBACIONES",
+                    "Control del embudo de solicitudes, tiempos de respuesta SLA (< 24h) y atención prioritaria Plan $25 (< 12h).",
+                    "Pregunta clave: ¿Aprobamos las solicitudes dentro del SLA operativo sin estancar planes prioritarios?",
+                    "Tendencia Temporal de Solicitudes",
+                    "Solicitudes de comercios recibidas por mes frente a meta operativa (5/mes)",
+                    "Estado de Solicitudes",
+                    "Distribución del embudo de revisión y prioridad SLA",
+                    "SLA",
+                    "Priorizar revisión Plan $25 (< 12h) y resolver cola general (< 24h)",
+                    "Desglose Táctico de Solicitudes y SLA",
+                    "Cola de revisión ordenada por severidad de espera y prioridad comercial"
+            );
+        }
+
+        if (DEPT_ADQUISICION.equals(departamento)) {
+            return new ContextoVista(
+                    "INTELIGENCIA DE NEGOCIOS · ADQUISICIÓN & MUNICIPIOS",
+                    "Expansión territorial en municipios registrados, presencia activa en mapa y calidad de coordenadas GPS.",
+                    "Pregunta clave: ¿Cubrimos todos los municipios del catálogo con comercios activos y georreferenciados?",
+                    "Tendencia Temporal de Altas de Comercios",
+                    "Comercios incorporados al directorio por mes frente a meta de captación (4/mes)",
+                    "Top Municipios",
+                    "Concentración territorial de comercios activos en la ruta",
+                    "TOP 4",
+                    "Garantizar coordenadas GPS válidas en el 100% de comercios publicados",
+                    "Desglose Táctico Territorial y Cobertura GPS",
+                    "Estado de publicación en mapa, georreferenciación y cobertura municipal"
+            );
+        }
+
+        return new ContextoVista(
+                "INTELIGENCIA DE NEGOCIOS · DIRECCIÓN COMERCIAL & PLANES",
+                "Monitoreo ejecutivo de ingresos recurrentes (MRR), ticket promedio, adopción de planes destacados y pipeline.",
+                "Pregunta clave: ¿Alcanzamos la meta de ingresos recurrentes (MRR) e impulsamos los planes $15 y $25?",
+                "Tendencia Temporal de Ingresos (MRR)",
+                "Ingresos recurrentes estimados de comercios publicados por mes frente a meta ($100)",
+                "Distribución por Plan",
+                "Participación de planes $25, $15 y $5 y municipio comercial líder",
+                "PLANES",
+                "Impulsar migración a planes $15 y $25 y activar ingresos en revisión",
+                "Desglose Táctico Comercial y Pipeline",
+                "Suscripciones activas e ingresos potenciales pendientes de activación"
         );
     }
 
@@ -243,7 +319,8 @@ public class DashboardAdminService {
 
             String planIdRaw = extraerPlanIdDeMapa(datos);
             String planNombreRaw = extraerPlanNombreDeMapa(datos);
-            PlanInfo plan = resolverPlan(planIdRaw, planNombreRaw, catalogoPlanes);
+            Double planPrecioRaw = extraerPlanPrecioDeMapa(datos);
+            PlanInfo plan = resolverPlan(planIdRaw, planNombreRaw, planPrecioRaw, catalogoPlanes);
 
             String lugarIdRaw = extraerTexto(datos.get("lugarId"));
             String municipioRaw = extraerTexto(datos.get("municipio"));
@@ -252,6 +329,9 @@ public class DashboardAdminService {
             Instant fechaRegistro = parsearInstant(datos.get("fechaRegistro"));
             if (fechaRegistro == null) {
                 fechaRegistro = parsearInstant(datos.get("creadoEn"));
+            }
+            if (fechaRegistro == null) {
+                fechaRegistro = parsearInstant(datos.get("actualizadoEn"));
             }
 
             Double horasPendiente = null;
@@ -290,7 +370,11 @@ public class DashboardAdminService {
             String solicitudId = extraerTexto(datos.get("solicitudId"));
             SolicitudInterna solicitudVinculada = solicitudId != null ? solicitudesPorId.get(solicitudId) : null;
 
-            String nombre = primerTextoNoVacio(extraerTexto(datos.get("nombre")), "Comercio sin nombre");
+            String nombre = primerTextoNoVacio(
+                    extraerTexto(datos.get("nombre")),
+                    extraerTexto(datos.get("nombreNegocio")),
+                    "Comercio sin nombre"
+            );
             String categoria = primerTextoNoVacio(extraerTexto(datos.get("categoria")), "Comercio");
             String estadoRaw = extraerTexto(datos.get("estado"));
             String estado = estadoRaw == null ? "pendiente" : estadoRaw.trim().toLowerCase(Locale.ROOT);
@@ -298,8 +382,10 @@ public class DashboardAdminService {
 
             String planIdRaw = extraerPlanIdDeMapa(datos);
             String planNombreRaw = extraerPlanNombreDeMapa(datos);
-            PlanInfo plan = resolverPlan(planIdRaw, planNombreRaw, catalogoPlanes);
-            if (plan.id() == null && solicitudVinculada != null && solicitudVinculada.plan().id() != null) {
+            Double planPrecioRaw = extraerPlanPrecioDeMapa(datos);
+            PlanInfo plan = resolverPlan(planIdRaw, planNombreRaw, planPrecioRaw, catalogoPlanes);
+            if (plan.id() == null && plan.precio() <= 0.0
+                    && solicitudVinculada != null && solicitudVinculada.plan().precio() > 0.0) {
                 plan = solicitudVinculada.plan();
             }
 
@@ -311,9 +397,16 @@ public class DashboardAdminService {
             }
 
             boolean tieneGps = tieneCoordenadasValidas(datos);
-            Instant creadoEn = parsearInstant(datos.get("creadoEn"));
-            if (creadoEn == null) {
-                creadoEn = parsearInstant(datos.get("actualizadoEn"));
+
+            Instant fechaRegistro = parsearInstant(datos.get("fechaRegistro"));
+            if (fechaRegistro == null) {
+                fechaRegistro = parsearInstant(datos.get("creadoEn"));
+            }
+            if (fechaRegistro == null && solicitudVinculada != null) {
+                fechaRegistro = solicitudVinculada.fechaRegistro();
+            }
+            if (fechaRegistro == null) {
+                fechaRegistro = parsearInstant(datos.get("actualizadoEn"));
             }
 
             lista.add(new ComercioInterno(
@@ -325,148 +418,503 @@ public class DashboardAdminService {
                     municipio,
                     plan,
                     tieneGps,
-                    creadoEn
+                    fechaRegistro
             ));
         }
         return lista;
     }
 
     // =========================================================================
-    // CÁLCULO DE KPIS CENTRALES
+    // CÁLCULO DE 4 KPIS ADAPTADOS POR DEPARTAMENTO
     // =========================================================================
 
-    private Kpis calcularKpis(List<ComercioInterno> comercios, List<SolicitudInterna> solicitudes, boolean tieneDatos) {
-        // 1. MRR estimado activo (comercios publicados)
-        List<ComercioInterno> publicados = comercios.stream().filter(ComercioInterno::publicado).toList();
+    private List<KpiCard> calcularKpisPorDepartamento(
+            String departamento,
+            List<ComercioInterno> comercios,
+            List<SolicitudInterna> solicitudes,
+            CatalogoLugares catalogoLugares,
+            Instant ahora
+    ) {
+        if (DEPT_OPERACIONES.equals(departamento)) {
+            return calcularKpisOperaciones(solicitudes);
+        }
+        if (DEPT_ADQUISICION.equals(departamento)) {
+            return calcularKpisAdquisicion(comercios, catalogoLugares, ahora);
+        }
+        return calcularKpisComercial(comercios, solicitudes);
+    }
+
+    private List<KpiCard> calcularKpisComercial(
+            List<ComercioInterno> comercios,
+            List<SolicitudInterna> solicitudes
+    ) {
+        List<ComercioInterno> activos = comercios.stream().filter(ComercioInterno::publicado).toList();
+        int totalActivos = activos.size();
+
+        // 1. Ingresos Recurrentes (MRR)
         double mrr = 0.0;
-        int publicadosConPlan = 0;
-        for (ComercioInterno c : publicados) {
-            if (c.plan().precio() > 0.0) {
-                mrr += c.plan().precio();
-                publicadosConPlan++;
+        int activosConPlan = 0;
+        int planesDestacados = 0;
+        for (ComercioInterno c : activos) {
+            double precio = c.plan().precio();
+            if (precio > 0.0) {
+                mrr += precio;
+                activosConPlan++;
+            }
+            if (c.plan().esDestacado()) {
+                planesDestacados++;
             }
         }
         mrr = redondear2(mrr);
 
-        KpiCard kpiMrr;
-        if (!tieneDatos || publicados.isEmpty()) {
-            kpiMrr = new KpiCard(0.0, "$0.00", "empty", "Sin datos", "Sin comercios publicados");
+        double pctMetaMrr = (mrr / META_MRR_ACTIVO) * 100.0;
+        String semMrr = semaforoPorCumplimiento(pctMetaMrr);
+        String subMrr = totalActivos == 0
+                ? "0 comercios activos · Meta $" + (int) META_MRR_ACTIVO
+                : activosConPlan + " activos con plan · Meta $" + (int) META_MRR_ACTIVO;
+        KpiCard kpiMrr = new KpiCard(
+                "comercial_mrr",
+                "Ingresos Recurrentes (MRR)",
+                mrr,
+                formatearMoneda(mrr),
+                subMrr,
+                "MRR",
+                semMrr,
+                etiquetaSemaforo(semMrr),
+                activosConPlan + " comercios publicados sumando planes activos"
+        );
+
+        // 2. Ticket Promedio por Comercio (MRR / comercios activos)
+        double ticketPromedio = totalActivos > 0 ? redondear2(mrr / totalActivos) : 0.0;
+        String semTicket;
+        if (ticketPromedio >= META_TICKET_PROMEDIO) {
+            semTicket = "ok";
+        } else if (ticketPromedio >= 10.0) {
+            semTicket = "warn";
         } else {
-            double pctMetaMrr = (mrr / META_MRR_ACTIVO) * 100.0;
-            String sem = semaforoPorCumplimiento(pctMetaMrr);
-            kpiMrr = new KpiCard(
-                    mrr,
-                    formatearMoneda(mrr),
-                    sem,
-                    etiquetaSemaforo(sem),
-                    publicadosConPlan + " comercios publicados con plan"
-            );
+            semTicket = "risk";
         }
+        String subTicket = totalActivos == 0
+                ? "Sin comercios activos · Meta ≥ $15"
+                : "En " + totalActivos + (totalActivos == 1 ? " comercio activo" : " comercios activos") + " · Meta ≥ $15";
+        KpiCard kpiTicket = new KpiCard(
+                "comercial_ticket",
+                "Ticket Promedio por Comercio",
+                ticketPromedio,
+                formatearMoneda(ticketPromedio),
+                subTicket,
+                "Ticket",
+                semTicket,
+                etiquetaSemaforo(semTicket),
+                totalActivos > 0
+                        ? "MRR (" + formatearMoneda(mrr) + ") dividido entre " + totalActivos + " comercios activos"
+                        : "Sin comercios publicados para promediar"
+        );
 
-        // 2. Comercios activos en mapa
-        int totalComercios = comercios.size();
-        int totalPublicados = publicados.size();
-        int publicadosSinGps = (int) publicados.stream().filter(c -> !c.tieneGps()).count();
-
-        KpiCard kpiComercios;
-        if (totalComercios == 0) {
-            kpiComercios = new KpiCard(0.0, "0", "empty", "Sin datos", "Sin comercios registrados");
+        // 3. Comercios en Planes Destacados ($15 / $25)
+        double pctDestacados = totalActivos > 0
+                ? redondear1((planesDestacados * 100.0) / totalActivos)
+                : 0.0;
+        String semDestacados;
+        if (totalActivos > 0 && pctDestacados >= META_PLANES_DESTACADOS_PCT) {
+            semDestacados = "ok";
+        } else if (totalActivos > 0 && pctDestacados >= 25.0) {
+            semDestacados = "warn";
         } else {
-            String sem;
-            String etiqueta;
-            if (publicadosSinGps > 0) {
-                sem = "risk";
-                etiqueta = "Sin GPS";
-            } else {
-                double pctPublicados = (totalPublicados * 100.0) / totalComercios;
-                sem = semaforoPorCumplimiento(pctPublicados);
-                etiqueta = etiquetaSemaforo(sem);
-            }
-            String detalle = publicadosSinGps > 0
-                    ? totalPublicados + " publicados · " + publicadosSinGps + " sin GPS"
-                    : totalPublicados + " publicados de " + totalComercios + " totales";
-            kpiComercios = new KpiCard((double) totalPublicados, String.valueOf(totalPublicados), sem, etiqueta, detalle);
+            semDestacados = "risk";
         }
+        String valorDestacados = planesDestacados + " (" + formatearPorcentajeCorto(pctDestacados) + "%)";
+        String subDestacados = totalActivos == 0
+                ? "Planes $15 y $25 · Meta ≥ 50%"
+                : planesDestacados + " de " + totalActivos + " en planes $15 · $25";
+        KpiCard kpiDestacados = new KpiCard(
+                "comercial_destacados",
+                "Comercios en Planes Destacados",
+                pctDestacados,
+                valorDestacados,
+                subDestacados,
+                "Planes",
+                semDestacados,
+                etiquetaSemaforo(semDestacados),
+                planesDestacados + " comercios activos en Plan Socio ($15) o Socio Premium ($25)"
+        );
 
-        // 3. Tasa de aprobación (Meta operativa >= 90%)
-        int aprobadasTotales = 0;
-        int rechazadas = 0;
+        // 4. Ingreso Potencial en Revisión (suma de precios en solicitudes pendientes)
+        double ingresoPotencial = 0.0;
+        int pendientesCount = 0;
+        int pendientesRiesgoSla = 0;
         for (SolicitudInterna s : solicitudes) {
-            if (esSolicitudAprobadaTotal(s.estado())) {
-                aprobadasTotales++;
-            } else if ("RECHAZADO".equals(s.estado())) {
-                rechazadas++;
-            }
-        }
-        int resueltas = aprobadasTotales + rechazadas;
-
-        KpiCard kpiConversion;
-        if (resueltas == 0) {
-            kpiConversion = new KpiCard(null, "—", "empty", "Sin datos", "Sin solicitudes resueltas");
-        } else {
-            double tasa = redondear1((aprobadasTotales * 100.0) / resueltas);
-            String sem;
-            if (tasa >= META_TASA_APROBACION) {
-                sem = "ok";
-            } else if (tasa >= 80.0) {
-                sem = "warn";
-            } else {
-                sem = "risk";
-            }
-            kpiConversion = new KpiCard(
-                    tasa,
-                    String.format(Locale.US, "%.1f%%", tasa),
-                    sem,
-                    etiquetaSemaforo(sem),
-                    aprobadasTotales + " aprobadas de " + resueltas + " resueltas"
-            );
-        }
-
-        // 4. Solicitudes estancadas (>24h) — Máximo permitido: 1
-        int estancadas = 0;
-        int enObservacion = 0;
-        int premiumVencidas = 0;
-        for (SolicitudInterna s : solicitudes) {
-            if (!"PENDIENTE".equals(s.estado()) || s.horasPendiente() == null) {
+            if (!"PENDIENTE".equals(s.estado())) {
                 continue;
             }
-            double h = s.horasPendiente();
-            if (h > HORAS_SLA_CRITICO) {
-                estancadas++;
-            } else if (s.plan().esPrioritario() && h > HORAS_SLA_OBSERVACION) {
-                premiumVencidas++;
-            } else if (h >= HORAS_SLA_OBSERVACION) {
-                enObservacion++;
+            pendientesCount++;
+            ingresoPotencial += s.plan().precio();
+            Double h = s.horasPendiente();
+            if (h != null && (h > HORAS_SLA_CRITICO || (s.plan().esPrioritario() && h > HORAS_SLA_OBSERVACION))) {
+                pendientesRiesgoSla++;
             }
         }
+        ingresoPotencial = redondear2(ingresoPotencial);
 
-        KpiCard kpiRiesgo;
-        if (solicitudes.isEmpty()) {
-            kpiRiesgo = new KpiCard(0.0, "0", "empty", "Sin datos", "Sin solicitudes registradas");
+        String semPotencial;
+        if (pendientesRiesgoSla > 0) {
+            semPotencial = "risk";
+        } else if (pendientesCount > 0) {
+            semPotencial = "warn";
         } else {
-            String sem;
-            if (estancadas > MAX_ESTANCADAS_SLA) {
-                sem = "risk";
-            } else if (estancadas == MAX_ESTANCADAS_SLA || enObservacion > 0 || premiumVencidas > 0) {
-                sem = "warn";
-            } else {
-                sem = "ok";
+            semPotencial = "ok";
+        }
+        String subPotencial = pendientesCount == 0
+                ? "0 solicitudes pendientes en cola"
+                : pendientesCount + (pendientesCount == 1 ? " solicitud pendiente por activar" : " solicitudes pendientes por activar");
+        KpiCard kpiPotencial = new KpiCard(
+                "comercial_potencial",
+                "Ingreso Potencial en Revisión",
+                ingresoPotencial,
+                formatearMoneda(ingresoPotencial),
+                subPotencial,
+                "Pipeline",
+                semPotencial,
+                etiquetaSemaforo(semPotencial),
+                pendientesCount + " solicitudes pendientes equivalentes a " + formatearMoneda(ingresoPotencial) + "/mes"
+        );
+
+        return List.of(kpiMrr, kpiTicket, kpiDestacados, kpiPotencial);
+    }
+
+    private List<KpiCard> calcularKpisOperaciones(List<SolicitudInterna> solicitudes) {
+        int totalSolicitudes = solicitudes.size();
+        int aprobadasOPublicadas = 0;
+        int pendientesTotales = 0;
+        int estancadas24h = 0;
+        int observacion12a24 = 0;
+        int prioritariasPendientes = 0;
+        int prioritariasVencidas = 0;
+        double sumaHorasPendientes = 0.0;
+        int pendientesConFecha = 0;
+
+        for (SolicitudInterna s : solicitudes) {
+            if (esSolicitudAprobadaTotal(s.estado())) {
+                aprobadasOPublicadas++;
             }
-            String detalle = estancadas > 0
-                    ? estancadas + " pendientes con >24h"
-                    : (premiumVencidas > 0 ? premiumVencidas + " Plan $25 con >12h" : "Sin solicitudes vencidas");
-            kpiRiesgo = new KpiCard((double) estancadas, String.valueOf(estancadas), sem, etiquetaSemaforo(sem), detalle);
+            if ("PENDIENTE".equals(s.estado())) {
+                pendientesTotales++;
+                boolean esPrio = s.plan().esPrioritario();
+                if (esPrio) {
+                    prioritariasPendientes++;
+                }
+                Double h = s.horasPendiente();
+                if (h != null) {
+                    sumaHorasPendientes += h;
+                    pendientesConFecha++;
+                    if (h > HORAS_SLA_CRITICO) {
+                        estancadas24h++;
+                    } else if (h >= HORAS_SLA_OBSERVACION) {
+                        observacion12a24++;
+                    }
+                    if (esPrio && h > HORAS_SLA_OBSERVACION) {
+                        prioritariasVencidas++;
+                    }
+                }
+            }
         }
 
-        return new Kpis(kpiMrr, kpiComercios, kpiConversion, kpiRiesgo);
+        // 1. Tasa de Aprobación (% aprobadas/publicadas sobre total de solicitudes)
+        double tasaAprobacion = totalSolicitudes > 0
+                ? redondear1((aprobadasOPublicadas * 100.0) / totalSolicitudes)
+                : 0.0;
+        String semTasa;
+        if (totalSolicitudes == 0) {
+            semTasa = "warn";
+        } else if (tasaAprobacion >= META_TASA_APROBACION) {
+            semTasa = "ok";
+        } else if (tasaAprobacion >= 75.0) {
+            semTasa = "warn";
+        } else {
+            semTasa = "risk";
+        }
+        String subTasa = totalSolicitudes == 0
+                ? "0 solicitudes registradas · Meta ≥ 90%"
+                : aprobadasOPublicadas + " de " + totalSolicitudes + " totales · Meta ≥ 90%";
+        KpiCard kpiTasa = new KpiCard(
+                "operaciones_aprobacion",
+                "Tasa de Aprobación",
+                tasaAprobacion,
+                String.format(Locale.US, "%.1f%%", tasaAprobacion),
+                subTasa,
+                "Conversión",
+                semTasa,
+                etiquetaSemaforo(semTasa),
+                aprobadasOPublicadas + " solicitudes aprobadas o publicadas sobre " + totalSolicitudes + " totales"
+        );
+
+        // 2. Solicitudes Estancadas (>24h)
+        String semEstancadas;
+        if (estancadas24h > MAX_ESTANCADAS_SLA) {
+            semEstancadas = "risk";
+        } else if (estancadas24h == MAX_ESTANCADAS_SLA || observacion12a24 > 0) {
+            semEstancadas = "warn";
+        } else {
+            semEstancadas = "ok";
+        }
+        String subEstancadas = estancadas24h > 0
+                ? estancadas24h + " fuera de SLA (>24h) · Máx: 1"
+                : "Máximo permitido: 1 · Dentro de SLA";
+        KpiCard kpiEstancadas = new KpiCard(
+                "operaciones_estancadas",
+                "Solicitudes Estancadas (>24h)",
+                (double) estancadas24h,
+                String.valueOf(estancadas24h),
+                subEstancadas,
+                "SLA",
+                semEstancadas,
+                etiquetaSemaforo(semEstancadas),
+                estancadas24h + " solicitudes pendientes superan las 24 horas de espera"
+        );
+
+        // 3. Prioritarias en Espera (Plan $25)
+        String semPrioritarias;
+        if (prioritariasVencidas > 0) {
+            semPrioritarias = "risk";
+        } else if (prioritariasPendientes > 0) {
+            semPrioritarias = "warn";
+        } else {
+            semPrioritarias = "ok";
+        }
+        String subPrioritarias;
+        if (prioritariasPendientes == 0) {
+            subPrioritarias = "Sin pendientes Plan $25 · SLA < 12h";
+        } else if (prioritariasVencidas > 0) {
+            subPrioritarias = prioritariasVencidas + " con >12h · SLA crítico < 12h";
+        } else {
+            subPrioritarias = "En tiempo · Meta atención < 12h";
+        }
+        KpiCard kpiPrioritarias = new KpiCard(
+                "operaciones_prioritarias",
+                "Prioritarias en Espera (Plan $25)",
+                (double) prioritariasPendientes,
+                String.valueOf(prioritariasPendientes),
+                subPrioritarias,
+                "Plan $25",
+                semPrioritarias,
+                etiquetaSemaforo(semPrioritarias),
+                prioritariasPendientes + " solicitudes pendientes del Plan Socio Premium ($25)"
+        );
+
+        // 4. Solicitudes Pendientes Totales
+        double esperaPromedio = pendientesConFecha > 0
+                ? redondear1(sumaHorasPendientes / pendientesConFecha)
+                : 0.0;
+        String semPendientes;
+        if (pendientesTotales == 0) {
+            semPendientes = "ok";
+        } else if (estancadas24h > 0 || prioritariasVencidas > 0
+                || (pendientesConFecha > 0 && esperaPromedio > HORAS_SLA_CRITICO)) {
+            semPendientes = "risk";
+        } else if (pendientesTotales > 2
+                || (pendientesConFecha > 0 && esperaPromedio >= HORAS_SLA_OBSERVACION)
+                || pendientesConFecha < pendientesTotales) {
+            semPendientes = "warn";
+        } else {
+            semPendientes = "ok";
+        }
+        String subPendientes;
+        if (pendientesTotales == 0) {
+            subPendientes = "Cola al día · Meta espera < 12h";
+        } else if (pendientesConFecha > 0) {
+            subPendientes = "Espera prom: " + formatearHoras(esperaPromedio) + " · Meta < 12h";
+        } else {
+            subPendientes = "Por revisar · Meta espera < 12h";
+        }
+        KpiCard kpiPendientes = new KpiCard(
+                "operaciones_pendientes",
+                "Solicitudes Pendientes Totales",
+                (double) pendientesTotales,
+                String.valueOf(pendientesTotales),
+                subPendientes,
+                "Cola",
+                semPendientes,
+                etiquetaSemaforo(semPendientes),
+                pendientesTotales + " solicitudes abiertas pendientes de dictamen administrativo"
+        );
+
+        return List.of(kpiTasa, kpiEstancadas, kpiPrioritarias, kpiPendientes);
+    }
+
+    private List<KpiCard> calcularKpisAdquisicion(
+            List<ComercioInterno> comercios,
+            CatalogoLugares catalogoLugares,
+            Instant ahora
+    ) {
+        List<ComercioInterno> activos = comercios.stream().filter(ComercioInterno::publicado).toList();
+        int totalComercios = comercios.size();
+        int totalActivos = activos.size();
+
+        // 1. Comercios Activos en Mapa
+        String semActivos;
+        if (totalActivos == 0) {
+            semActivos = "risk";
+        } else {
+            double pctPublicados = (totalActivos * 100.0) / Math.max(1, totalComercios);
+            if (pctPublicados >= 90.0) {
+                semActivos = "ok";
+            } else if (pctPublicados >= 70.0) {
+                semActivos = "warn";
+            } else {
+                semActivos = "risk";
+            }
+        }
+        String subActivos = totalComercios == 0
+                ? "Sin comercios registrados"
+                : totalActivos + " publicados de " + totalComercios + " en directorio";
+        KpiCard kpiActivos = new KpiCard(
+                "adquisicion_activos",
+                "Comercios Activos en Mapa",
+                (double) totalActivos,
+                String.valueOf(totalActivos),
+                subActivos,
+                "Directorio",
+                semActivos,
+                etiquetaSemaforo(semActivos),
+                totalActivos + " comercios con estado publicado visibles para turistas"
+        );
+
+        // 2. Municipios Cubiertos (municipios con >=1 comercio activo vs total en lugares)
+        Set<String> clavesMunicipiosActivos = new HashSet<>();
+        for (ComercioInterno c : activos) {
+            if (!"Sin municipio".equals(c.municipio())) {
+                clavesMunicipiosActivos.add(normalizarClave(c.municipio()));
+            }
+        }
+
+        int totalLugares = catalogoLugares.porId().size();
+        int municipiosCubiertos;
+        if (totalLugares > 0) {
+            int coincidenciasCatalogo = 0;
+            for (String nombreLugar : catalogoLugares.porId().values()) {
+                if (clavesMunicipiosActivos.contains(normalizarClave(nombreLugar))) {
+                    coincidenciasCatalogo++;
+                }
+            }
+            municipiosCubiertos = coincidenciasCatalogo;
+        } else {
+            municipiosCubiertos = clavesMunicipiosActivos.size();
+        }
+
+        double pctMunicipios = totalLugares > 0
+                ? redondear1((municipiosCubiertos * 100.0) / totalLugares)
+                : 0.0;
+        String semMunicipios;
+        if (totalLugares == 0) {
+            semMunicipios = municipiosCubiertos > 0 ? "warn" : "risk";
+        } else if (pctMunicipios >= 80.0) {
+            semMunicipios = "ok";
+        } else if (pctMunicipios >= 40.0) {
+            semMunicipios = "warn";
+        } else {
+            semMunicipios = "risk";
+        }
+        String valorMunicipios = totalLugares > 0
+                ? municipiosCubiertos + " / " + totalLugares
+                : String.valueOf(municipiosCubiertos);
+        String subMunicipios = totalLugares > 0
+                ? formatearPorcentajeCorto(pctMunicipios) + "% de " + totalLugares + " destinos en lugares"
+                : "Colección lugares sin registros";
+        KpiCard kpiMunicipios = new KpiCard(
+                "adquisicion_municipios",
+                "Municipios Cubiertos",
+                (double) municipiosCubiertos,
+                valorMunicipios,
+                subMunicipios,
+                "Territorio",
+                semMunicipios,
+                etiquetaSemaforo(semMunicipios),
+                municipiosCubiertos + " de " + totalLugares + " municipios registrados cuentan con al menos 1 comercio activo"
+        );
+
+        // 3. Cobertura Georreferenciada (% de comercios activos con coordenadas válidas)
+        int activosConGps = (int) activos.stream().filter(ComercioInterno::tieneGps).count();
+        double pctGps = totalActivos > 0
+                ? redondear1((activosConGps * 100.0) / totalActivos)
+                : 0.0;
+        String semGps;
+        if (totalActivos == 0) {
+            semGps = "risk";
+        } else if (activosConGps == totalActivos) {
+            semGps = "ok";
+        } else if (pctGps >= 80.0) {
+            semGps = "warn";
+        } else {
+            semGps = "risk";
+        }
+        String subGps = totalActivos == 0
+                ? "Sin comercios activos · Meta 100%"
+                : activosConGps + " de " + totalActivos + " activos con GPS válido";
+        KpiCard kpiGps = new KpiCard(
+                "adquisicion_gps",
+                "Cobertura Georreferenciada",
+                pctGps,
+                String.format(Locale.US, "%.1f%%", pctGps),
+                subGps,
+                "GPS",
+                semGps,
+                etiquetaSemaforo(semGps),
+                activosConGps + " comercios activos tienen latitud y longitud válidas en Firestore"
+        );
+
+        // 4. Nuevos Registros (últimos 30 días)
+        Instant corte30Dias = ahora.minus(Duration.ofDays(30));
+        int nuevos30Dias = 0;
+        int sinFecha = 0;
+        for (ComercioInterno c : comercios) {
+            Instant fecha = c.fechaRegistro();
+            if (fecha == null) {
+                sinFecha++;
+                continue;
+            }
+            if (!fecha.isBefore(corte30Dias) && !fecha.isAfter(ahora.plus(Duration.ofDays(1)))) {
+                nuevos30Dias++;
+            }
+        }
+
+        String semNuevos;
+        if (nuevos30Dias >= META_MENSUAL_ADQUISICION) {
+            semNuevos = "ok";
+        } else if (nuevos30Dias >= 2) {
+            semNuevos = "warn";
+        } else {
+            semNuevos = "risk";
+        }
+        String subNuevos;
+        if (totalComercios == 0) {
+            subNuevos = "Sin registros · Meta ≥ " + (int) META_MENSUAL_ADQUISICION + " / 30d";
+        } else if (sinFecha > 0) {
+            subNuevos = "Últimos 30d (" + sinFecha + " sin fecha) · Meta ≥ " + (int) META_MENSUAL_ADQUISICION;
+        } else {
+            subNuevos = "Altas últimos 30 días · Meta ≥ " + (int) META_MENSUAL_ADQUISICION;
+        }
+        KpiCard kpiNuevos = new KpiCard(
+                "adquisicion_nuevos",
+                "Nuevos Registros (últimos 30 días)",
+                (double) nuevos30Dias,
+                String.valueOf(nuevos30Dias),
+                subNuevos,
+                "Altas 30d",
+                semNuevos,
+                etiquetaSemaforo(semNuevos),
+                nuevos30Dias + " comercios registrados durante los últimos 30 días"
+        );
+
+        return List.of(kpiActivos, kpiMunicipios, kpiGps, kpiNuevos);
     }
 
     // =========================================================================
-    // TENDENCIA TEMPORAL (ÚLTIMOS 6 MESES REALES)
+    // TENDENCIA TEMPORAL (ÚLTIMOS 6 MESES REALES POR DEPARTAMENTO)
     // =========================================================================
 
     private TendenciaMensual calcularTendenciaMensual(
             String departamento,
+            ContextoVista contexto,
             List<ComercioInterno> comercios,
             List<SolicitudInterna> solicitudes,
             Instant ahora
@@ -481,12 +929,16 @@ public class DashboardAdminService {
         }
 
         String etiquetaMetrica;
+        String unidad;
         double metaMensual;
+        String metaFormateada;
         boolean esMoneda;
 
         if (DEPT_OPERACIONES.equals(departamento)) {
             etiquetaMetrica = "Solicitudes recibidas por mes";
+            unidad = UNIDAD_ENTERO;
             metaMensual = META_MENSUAL_OPERACIONES;
+            metaFormateada = String.valueOf((int) META_MENSUAL_OPERACIONES);
             esMoneda = false;
             for (SolicitudInterna s : solicitudes) {
                 if (s.fechaRegistro() == null) {
@@ -498,27 +950,31 @@ public class DashboardAdminService {
                 }
             }
         } else if (DEPT_ADQUISICION.equals(departamento)) {
-            etiquetaMetrica = "Comercios nuevos registrados por mes";
+            etiquetaMetrica = "Comercios registrados por mes";
+            unidad = UNIDAD_ENTERO;
             metaMensual = META_MENSUAL_ADQUISICION;
+            metaFormateada = String.valueOf((int) META_MENSUAL_ADQUISICION);
             esMoneda = false;
             for (ComercioInterno c : comercios) {
-                if (c.creadoEn() == null) {
+                if (c.fechaRegistro() == null) {
                     continue;
                 }
-                YearMonth ym = YearMonth.from(c.creadoEn().atZone(ZONA_OPERATIVA));
+                YearMonth ym = YearMonth.from(c.fechaRegistro().atZone(ZONA_OPERATIVA));
                 if (acumulador.containsKey(ym)) {
                     acumulador.put(ym, acumulador.get(ym) + 1.0);
                 }
             }
         } else {
-            etiquetaMetrica = "Ingresos nuevos por mes (USD)";
+            etiquetaMetrica = "Ingresos estimados por mes (USD)";
+            unidad = UNIDAD_MONEDA;
             metaMensual = META_MENSUAL_COMERCIAL;
+            metaFormateada = formatearMonedaCorta(META_MENSUAL_COMERCIAL);
             esMoneda = true;
             for (ComercioInterno c : comercios) {
-                if (!c.publicado() || c.creadoEn() == null) {
+                if (!c.publicado() || c.fechaRegistro() == null) {
                     continue;
                 }
-                YearMonth ym = YearMonth.from(c.creadoEn().atZone(ZONA_OPERATIVA));
+                YearMonth ym = YearMonth.from(c.fechaRegistro().atZone(ZONA_OPERATIVA));
                 if (acumulador.containsKey(ym)) {
                     acumulador.put(ym, acumulador.get(ym) + c.plan().precio());
                 }
@@ -531,15 +987,16 @@ public class DashboardAdminService {
                 maxValor = val;
             }
         }
+        double referenciaEscala = Math.max(maxValor, metaMensual);
 
         List<PuntoMensual> meses = new ArrayList<>(6);
         for (YearMonth ym : ventana) {
             double valor = redondear2(acumulador.getOrDefault(ym, 0.0));
             int porcentajeBarra;
-            if (maxValor <= 0.0 || valor <= 0.0) {
+            if (referenciaEscala <= 0.0 || valor <= 0.0) {
                 porcentajeBarra = 8;
             } else {
-                porcentajeBarra = Math.max(14, Math.min(100, (int) Math.round((valor / maxValor) * 100.0)));
+                porcentajeBarra = Math.max(14, Math.min(100, (int) Math.round((valor / referenciaEscala) * 100.0)));
             }
             String valorFormateado = esMoneda
                     ? formatearMonedaCorta(valor)
@@ -556,11 +1013,19 @@ public class DashboardAdminService {
             ));
         }
 
-        return new TendenciaMensual(etiquetaMetrica, metaMensual, meses);
+        return new TendenciaMensual(
+                contexto.tituloTendencia(),
+                contexto.subtituloTendencia(),
+                etiquetaMetrica,
+                unidad,
+                metaMensual,
+                metaFormateada,
+                meses
+        );
     }
 
     // =========================================================================
-    // TOP 4 PLANES Y MUNICIPIOS
+    // TARJETA DERECHA (TOP 4 ELEMENTOS POR DEPARTAMENTO)
     // =========================================================================
 
     private List<TopElemento> calcularTopElementos(
@@ -585,17 +1050,22 @@ public class DashboardAdminService {
         }
 
         if (DEPT_ADQUISICION.equals(departamento)) {
+            List<ComercioInterno> baseMapa = comercios.stream().filter(ComercioInterno::publicado).toList();
+            if (baseMapa.isEmpty()) {
+                baseMapa = comercios;
+            }
+
             Map<String, Integer> conteoMunicipios = new LinkedHashMap<>();
             for (String nombreLugar : catalogoLugares.porId().values()) {
                 conteoMunicipios.putIfAbsent(nombreLugar, 0);
             }
-            for (ComercioInterno c : comercios) {
+            for (ComercioInterno c : baseMapa) {
                 String muni = c.municipio();
                 if (!"Sin municipio".equals(muni)) {
                     conteoMunicipios.merge(muni, 1, Integer::sum);
                 }
             }
-            int total = comercios.size();
+            int total = baseMapa.size();
             List<Map.Entry<String, Integer>> ordenados = new ArrayList<>(conteoMunicipios.entrySet());
             ordenados.sort(Comparator.<Map.Entry<String, Integer>>comparingInt(Map.Entry::getValue).reversed()
                     .thenComparing(Map.Entry::getKey, String.CASE_INSENSITIVE_ORDER));
@@ -606,12 +1076,12 @@ public class DashboardAdminService {
                 top.add(crearTopElemento(entry.getKey(), entry.getValue(), total));
             }
             while (top.size() < 4) {
-                top.add(crearTopElemento("Municipio en Ruta", 0, total));
+                top.add(crearTopElemento("Sin municipios registrados", 0, total));
             }
             return top;
         }
 
-        // Default: DEPT_COMERCIAL (3 planes + municipio líder)
+        // Default: DEPT_COMERCIAL (distribución por plan + municipio líder)
         List<ComercioInterno> baseComercios = comercios.stream().filter(ComercioInterno::publicado).toList();
         if (baseComercios.isEmpty()) {
             baseComercios = comercios;
@@ -662,27 +1132,78 @@ public class DashboardAdminService {
 
     private TopElemento crearTopElemento(String etiqueta, int cantidad, int total) {
         double pct = total > 0 ? redondear1((cantidad * 100.0) / total) : 0.0;
-        String pctTexto = pct == Math.floor(pct)
-                ? String.valueOf((int) pct)
-                : String.format(Locale.US, "%.1f", pct);
-        return new TopElemento(etiqueta, cantidad, pct, cantidad + " (" + pctTexto + "%)");
+        return new TopElemento(etiqueta, cantidad, pct, cantidad + " (" + formatearPorcentajeCorto(pct) + "%)");
     }
 
     // =========================================================================
-    // DESGLOSE TÁCTICO Y SEMAFORIZACIÓN OPERATIVA
+    // DESGLOSE TÁCTICO Y SEMAFORIZACIÓN OPERATIVA POR DEPARTAMENTO
     // =========================================================================
 
     private List<FilaTactica> construirFilasTacticas(
             String departamento,
             List<ComercioInterno> comercios,
-            List<SolicitudInterna> solicitudes
+            List<SolicitudInterna> solicitudes,
+            CatalogoLugares catalogoLugares
     ) {
         List<FilaTactica> filas = new ArrayList<>();
 
-        // 1. Solicitudes accionables (PENDIENTE y APROBADO sin registrar; y RECHAZADO solo en vista operaciones)
+        if (DEPT_OPERACIONES.equals(departamento)) {
+            for (SolicitudInterna s : solicitudes) {
+                filas.add(construirFilaOperativaSolicitud(s));
+            }
+            if (filas.isEmpty()) {
+                for (ComercioInterno c : comercios) {
+                    filas.add(construirFilaTerritorialComercio(c));
+                }
+            }
+            filas.sort(Comparator
+                    .comparingInt((FilaTactica f) -> pesoSemaforo(f.semaforo()))
+                    .thenComparing((FilaTactica f) -> !f.esPlanPrioritario())
+                    .thenComparing(FilaTactica::horasPendiente, Comparator.nullsLast(Comparator.reverseOrder()))
+                    .thenComparing(FilaTactica::titulo, String.CASE_INSENSITIVE_ORDER));
+            return filas;
+        }
+
+        if (DEPT_ADQUISICION.equals(departamento)) {
+            Set<String> municipiosConActivo = new HashSet<>();
+            for (ComercioInterno c : comercios) {
+                if (c.publicado() && !"Sin municipio".equals(c.municipio())) {
+                    municipiosConActivo.add(normalizarClave(c.municipio()));
+                }
+                filas.add(construirFilaTerritorialComercio(c));
+            }
+            for (Map.Entry<String, String> entry : catalogoLugares.porId().entrySet()) {
+                String nombreLugar = entry.getValue();
+                if (!municipiosConActivo.contains(normalizarClave(nombreLugar))) {
+                    filas.add(new FilaTactica(
+                            entry.getKey(),
+                            "LUGAR",
+                            nombreLugar,
+                            "Destino en catálogo · Sin comercios publicados",
+                            nombreLugar,
+                            "Cobertura territorial",
+                            0.0,
+                            false,
+                            "0 comercios activos",
+                            null,
+                            "warn",
+                            "Observación",
+                            "Captar o publicar al menos 1 comercio en " + nombreLugar
+                    ));
+                }
+            }
+            filas.sort(Comparator
+                    .comparingInt((FilaTactica f) -> pesoSemaforo(f.semaforo()))
+                    .thenComparing((FilaTactica f) -> !"COMERCIO".equals(f.origen()))
+                    .thenComparing(FilaTactica::municipio, String.CASE_INSENSITIVE_ORDER)
+                    .thenComparing(FilaTactica::titulo, String.CASE_INSENSITIVE_ORDER));
+            return filas;
+        }
+
+        // Default: DEPT_COMERCIAL (comercios monetizando + solicitudes con ingreso en revisión/aprobación)
         for (SolicitudInterna s : solicitudes) {
             if ("PENDIENTE".equals(s.estado())) {
-                filas.add(construirFilaSolicitudPendiente(s));
+                filas.add(construirFilaComercialSolicitudPendiente(s));
             } else if ("APROBADO".equals(s.estado())) {
                 filas.add(new FilaTactica(
                         s.id(),
@@ -693,53 +1214,39 @@ public class DashboardAdminService {
                         s.plan().nombre(),
                         s.plan().precio(),
                         s.plan().esPrioritario(),
-                        "Aprobada · pendiente de registro",
+                        formatearMonedaCorta(s.plan().precio()) + "/mes · Sin registrar",
                         null,
                         "warn",
                         "Observación",
-                        "Registrar comercio desde solicitud aprobada"
-                ));
-            } else if (DEPT_OPERACIONES.equals(departamento) && "RECHAZADO".equals(s.estado())) {
-                filas.add(new FilaTactica(
-                        s.id(),
-                        "SOLICITUD",
-                        s.nombreNegocio(),
-                        s.categoria() + " · RECHAZADO",
-                        s.municipio(),
-                        s.plan().nombre(),
-                        s.plan().precio(),
-                        s.plan().esPrioritario(),
-                        "Resuelta · rechazada",
-                        null,
-                        "ok",
-                        "En Meta",
-                        "Solicitud cerrada (sin acción pendiente)"
+                        "Registrar y publicar comercio para activar " + formatearMonedaCorta(s.plan().precio()) + "/mes"
                 ));
             }
         }
 
-        // 2. Comercios (visibilidad en mapa, GPS y estado de publicación)
         for (ComercioInterno c : comercios) {
             String semaforo;
             String etiqueta;
-            String metricaSla;
+            String metrica;
             String accion;
+            String precioMes = formatearMonedaCorta(c.plan().precio()) + "/mes";
 
             if (!c.tieneGps()) {
                 semaforo = "risk";
                 etiqueta = "Riesgo SLA";
-                metricaSla = "Sin coordenadas GPS";
-                accion = "Completar latitud y longitud GPS";
+                metrica = precioMes + " · Sin GPS";
+                accion = "Completar coordenadas GPS para sostener suscripción";
             } else if (!c.publicado()) {
                 semaforo = "warn";
                 etiqueta = "Observación";
-                metricaSla = "Registrado · sin publicar";
-                accion = "Publicar comercio en el directorio";
+                metrica = precioMes + " · Oculto";
+                accion = "Publicar comercio para activar ingreso recurrente";
             } else {
                 semaforo = "ok";
                 etiqueta = "En Meta";
-                metricaSla = "Publicado · GPS activo";
-                accion = "Operación en meta";
+                metrica = precioMes + " · Activo";
+                accion = c.plan().esDestacado()
+                        ? "Plan destacado activo en meta comercial"
+                        : "Suscripción activa (candidato a upgrade $15/$25)";
             }
 
             filas.add(new FilaTactica(
@@ -751,7 +1258,7 @@ public class DashboardAdminService {
                     c.plan().nombre(),
                     c.plan().precio(),
                     c.plan().esPrioritario(),
-                    metricaSla,
+                    metrica,
                     null,
                     semaforo,
                     etiqueta,
@@ -759,35 +1266,167 @@ public class DashboardAdminService {
             ));
         }
 
-        // Ordenar por severidad semafórica (risk -> warn -> ok) y prioridad por departamento
-        Comparator<FilaTactica> comparador = Comparator
+        filas.sort(Comparator
                 .comparingInt((FilaTactica f) -> pesoSemaforo(f.semaforo()))
-                .thenComparing((FilaTactica f) -> !f.esPlanPrioritario());
+                .thenComparing(Comparator.comparingDouble(FilaTactica::planPrecio).reversed())
+                .thenComparing(FilaTactica::horasPendiente, Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(FilaTactica::titulo, String.CASE_INSENSITIVE_ORDER));
+        return filas;
+    }
 
-        if (DEPT_OPERACIONES.equals(departamento)) {
-            comparador = comparador
-                    .thenComparing((FilaTactica f) -> !"SOLICITUD".equals(f.origen()))
-                    .thenComparing(
-                            FilaTactica::horasPendiente,
-                            Comparator.nullsLast(Comparator.reverseOrder())
-                    );
-        } else if (DEPT_ADQUISICION.equals(departamento)) {
-            comparador = comparador
-                    .thenComparing((FilaTactica f) -> !"COMERCIO".equals(f.origen()))
-                    .thenComparing(FilaTactica::municipio, String.CASE_INSENSITIVE_ORDER)
-                    .thenComparing(Comparator.comparingDouble(FilaTactica::planPrecio).reversed());
+    private FilaTactica construirFilaOperativaSolicitud(SolicitudInterna s) {
+        String estado = s.estado();
+        if ("PENDIENTE".equals(estado)) {
+            return construirFilaSolicitudPendiente(s);
+        }
+        if ("APROBADO".equals(estado)) {
+            return new FilaTactica(
+                    s.id(),
+                    "SOLICITUD",
+                    s.nombreNegocio(),
+                    s.categoria() + " · APROBADO",
+                    s.municipio(),
+                    s.plan().nombre(),
+                    s.plan().precio(),
+                    s.plan().esPrioritario(),
+                    "Aprobada · pendiente de registro",
+                    null,
+                    "warn",
+                    "Observación",
+                    "Crear comercio en directorio desde solicitud aprobada"
+            );
+        }
+        if ("COMERCIO_REGISTRADO".equals(estado)) {
+            return new FilaTactica(
+                    s.id(),
+                    "SOLICITUD",
+                    s.nombreNegocio(),
+                    s.categoria() + " · REGISTRADO",
+                    s.municipio(),
+                    s.plan().nombre(),
+                    s.plan().precio(),
+                    s.plan().esPrioritario(),
+                    "Comercio creado · sin publicar",
+                    null,
+                    "warn",
+                    "Observación",
+                    "Publicar comercio vinculado para cerrar el flujo"
+            );
+        }
+        if ("COMERCIO_REGISTRADO_Y_PUBLICADO".equals(estado)) {
+            return new FilaTactica(
+                    s.id(),
+                    "SOLICITUD",
+                    s.nombreNegocio(),
+                    s.categoria() + " · PUBLICADO",
+                    s.municipio(),
+                    s.plan().nombre(),
+                    s.plan().precio(),
+                    s.plan().esPrioritario(),
+                    "Resuelta · comercio publicado",
+                    null,
+                    "ok",
+                    "En Meta",
+                    "Flujo de aprobación y publicación completado"
+            );
+        }
+        if ("RECHAZADO".equals(estado)) {
+            return new FilaTactica(
+                    s.id(),
+                    "SOLICITUD",
+                    s.nombreNegocio(),
+                    s.categoria() + " · RECHAZADO",
+                    s.municipio(),
+                    s.plan().nombre(),
+                    s.plan().precio(),
+                    s.plan().esPrioritario(),
+                    "Resuelta · rechazada",
+                    null,
+                    "ok",
+                    "En Meta",
+                    "Solicitud cerrada (sin acción pendiente)"
+            );
+        }
+        return new FilaTactica(
+                s.id(),
+                "SOLICITUD",
+                s.nombreNegocio(),
+                s.categoria() + " · " + estado,
+                s.municipio(),
+                s.plan().nombre(),
+                s.plan().precio(),
+                s.plan().esPrioritario(),
+                "Estado: " + estado,
+                null,
+                "warn",
+                "Observación",
+                "Verificar estado de solicitud en panel admin"
+        );
+    }
+
+    private FilaTactica construirFilaTerritorialComercio(ComercioInterno c) {
+        String semaforo;
+        String etiqueta;
+        String metricaSla;
+        String accion;
+
+        if (!c.tieneGps()) {
+            semaforo = "risk";
+            etiqueta = "Riesgo SLA";
+            metricaSla = "Sin coordenadas GPS";
+            accion = "Completar latitud y longitud GPS en " + c.municipio();
+        } else if (!c.publicado()) {
+            semaforo = "warn";
+            etiqueta = "Observación";
+            metricaSla = "Registrado · sin publicar";
+            accion = "Publicar comercio en mapa de " + c.municipio();
+        } else if ("Sin municipio".equals(c.municipio())) {
+            semaforo = "warn";
+            etiqueta = "Observación";
+            metricaSla = "Publicado · sin municipio";
+            accion = "Asociar comercio a un municipio del catálogo";
         } else {
-            comparador = comparador
-                    .thenComparing(Comparator.comparingDouble(FilaTactica::planPrecio).reversed())
-                    .thenComparing(
-                            FilaTactica::horasPendiente,
-                            Comparator.nullsLast(Comparator.reverseOrder())
-                    );
+            semaforo = "ok";
+            etiqueta = "En Meta";
+            metricaSla = "Publicado · GPS activo";
+            accion = "Cobertura verificada en " + c.municipio();
         }
 
-        comparador = comparador.thenComparing(FilaTactica::titulo, String.CASE_INSENSITIVE_ORDER);
-        filas.sort(comparador);
-        return filas;
+        return new FilaTactica(
+                c.id(),
+                "COMERCIO",
+                c.nombre(),
+                c.categoria() + " · " + c.estado().toUpperCase(Locale.ROOT),
+                c.municipio(),
+                c.plan().nombre(),
+                c.plan().precio(),
+                c.plan().esPrioritario(),
+                metricaSla,
+                null,
+                semaforo,
+                etiqueta,
+                accion
+        );
+    }
+
+    private FilaTactica construirFilaComercialSolicitudPendiente(SolicitudInterna s) {
+        FilaTactica base = construirFilaSolicitudPendiente(s);
+        String precioMes = formatearMonedaCorta(s.plan().precio()) + "/mes";
+        return new FilaTactica(
+                base.id(),
+                base.origen(),
+                base.titulo(),
+                base.subtitulo(),
+                base.municipio(),
+                base.planNombre(),
+                base.planPrecio(),
+                base.esPlanPrioritario(),
+                precioMes + " · " + base.metricaSla(),
+                base.horasPendiente(),
+                base.semaforo(),
+                base.etiquetaSemaforo(),
+                base.accionSugerida()
+        );
     }
 
     private FilaTactica construirFilaSolicitudPendiente(SolicitudInterna s) {
@@ -860,7 +1499,10 @@ public class DashboardAdminService {
         }
         Map<String, Object> plano = new LinkedHashMap<>(raw);
         for (Map.Entry<String, Object> entry : raw.entrySet()) {
-            if ("coordenadas".equals(entry.getKey()) || "plan".equals(entry.getKey())) {
+            String key = entry.getKey();
+            if ("coordenadas".equals(key) || "ubicacionCoordenadas".equals(key)
+                    || "plan".equals(key) || "creadoEn".equals(key)
+                    || "actualizadoEn".equals(key) || "fechaRegistro".equals(key)) {
                 continue;
             }
             if (entry.getValue() instanceof Map<?, ?> mapaAnidado) {
@@ -898,7 +1540,27 @@ public class DashboardAdminService {
         return null;
     }
 
-    private PlanInfo resolverPlan(String planIdRaw, String planNombreRaw, Map<String, PlanInfo> catalogo) {
+    private Double extraerPlanPrecioDeMapa(Map<String, Object> datos) {
+        Double directo = extraerDouble(datos.get("planPrecio"));
+        if (directo != null && directo >= 0.0) {
+            return directo;
+        }
+        Object planObj = datos.get("plan");
+        if (planObj instanceof Map<?, ?> planMap) {
+            Double anidado = extraerDouble(planMap.get("precio"));
+            if (anidado != null && anidado >= 0.0) {
+                return anidado;
+            }
+        }
+        return null;
+    }
+
+    private PlanInfo resolverPlan(
+            String planIdRaw,
+            String planNombreRaw,
+            Double planPrecioRaw,
+            Map<String, PlanInfo> catalogo
+    ) {
         String planId = normalizarId(planIdRaw);
         if (planId != null) {
             PlanInfo encontrado = catalogo.get(planId);
@@ -922,7 +1584,14 @@ public class DashboardAdminService {
             if (porHeuristica != null) {
                 return porHeuristica;
             }
-            return new PlanInfo(null, planNombreRaw.trim(), 0.0);
+            double precioSeguro = (planPrecioRaw != null && Double.isFinite(planPrecioRaw) && planPrecioRaw >= 0.0)
+                    ? planPrecioRaw
+                    : 0.0;
+            return new PlanInfo(null, planNombreRaw.trim(), precioSeguro);
+        }
+
+        if (planPrecioRaw != null && Double.isFinite(planPrecioRaw) && planPrecioRaw > 0.0) {
+            return new PlanInfo(null, "Plan ($" + Math.round(planPrecioRaw) + ")", planPrecioRaw);
         }
 
         return new PlanInfo(null, "Sin plan", 0.0);
@@ -975,6 +1644,13 @@ public class DashboardAdminService {
                 lng = extraerDouble(coordsMap.get("longitud"));
             }
         }
+        if (!sonCoordenadasValidas(lat, lng)) {
+            Object ubicacionObj = datos.get("ubicacionCoordenadas");
+            if (ubicacionObj instanceof Map<?, ?> ubicacionMap) {
+                lat = extraerDouble(ubicacionMap.get("latitud"));
+                lng = extraerDouble(ubicacionMap.get("longitud"));
+            }
+        }
         return sonCoordenadasValidas(lat, lng);
     }
 
@@ -1001,6 +1677,15 @@ public class DashboardAdminService {
         }
         if (valor instanceof Date date) {
             return date.toInstant();
+        }
+        if (valor instanceof Map<?, ?> mapaTs) {
+            Object secObj = mapaTs.containsKey("seconds") ? mapaTs.get("seconds") : mapaTs.get("_seconds");
+            Object nanoObj = mapaTs.containsKey("nanos") ? mapaTs.get("nanos") : mapaTs.get("_nanoseconds");
+            Double sec = extraerDouble(secObj);
+            Double nanos = extraerDouble(nanoObj);
+            if (sec != null && sec > 0) {
+                return Instant.ofEpochSecond(sec.longValue(), nanos != null ? nanos.longValue() : 0L);
+            }
         }
         if (valor instanceof Number num) {
             long epoch = num.longValue();
@@ -1041,14 +1726,17 @@ public class DashboardAdminService {
     }
 
     private String normalizarDepartamento(String departamento) {
-        if (departamento == null || departamento.isBlank()) {
+        String clave = normalizarClave(departamento);
+        if (clave.isEmpty()) {
             return DEPT_COMERCIAL;
         }
-        return switch (departamento.trim().toLowerCase(Locale.ROOT)) {
-            case DEPT_OPERACIONES -> DEPT_OPERACIONES;
-            case DEPT_ADQUISICION -> DEPT_ADQUISICION;
-            default -> DEPT_COMERCIAL;
-        };
+        if (clave.startsWith("operacion")) {
+            return DEPT_OPERACIONES;
+        }
+        if (clave.startsWith("adquisicion")) {
+            return DEPT_ADQUISICION;
+        }
+        return DEPT_COMERCIAL;
     }
 
     private boolean esSolicitudAprobadaTotal(String estado) {
@@ -1166,6 +1854,15 @@ public class DashboardAdminService {
         return String.format(Locale.US, "$%.2f", valor);
     }
 
+    private String formatearPorcentajeCorto(double pct) {
+        if (!Double.isFinite(pct) || pct == 0.0) {
+            return "0";
+        }
+        return pct == Math.floor(pct)
+                ? String.valueOf((int) pct)
+                : String.format(Locale.US, "%.1f", pct);
+    }
+
     private String formatearHoras(double horas) {
         if (horas < 1.0) {
             return "<1h";
@@ -1177,9 +1874,30 @@ public class DashboardAdminService {
     // ESTRUCTURAS INTERNAS
     // =========================================================================
 
+    private record ContextoVista(
+            String etiquetaDepartamento,
+            String subtituloEncabezado,
+            String preguntaClave,
+            String tituloTendencia,
+            String subtituloTendencia,
+            String tituloTop,
+            String subtituloTop,
+            String etiquetaTopBadge,
+            String reglaNegocio,
+            String tituloTactico,
+            String subtituloTactico
+    ) {
+    }
+
     private record PlanInfo(String id, String nombre, double precio) {
         boolean esPrioritario() {
             return precio >= PRECIO_PLAN_PRIORITARIO || PLAN_PREMIUM_ID.equalsIgnoreCase(id);
+        }
+
+        boolean esDestacado() {
+            return precio >= PRECIO_PLAN_DESTACADO
+                    || PLAN_SOCIO_ID.equalsIgnoreCase(id)
+                    || PLAN_PREMIUM_ID.equalsIgnoreCase(id);
         }
     }
 
@@ -1207,7 +1925,7 @@ public class DashboardAdminService {
             String municipio,
             PlanInfo plan,
             boolean tieneGps,
-            Instant creadoEn
+            Instant fechaRegistro
     ) {
     }
 }
