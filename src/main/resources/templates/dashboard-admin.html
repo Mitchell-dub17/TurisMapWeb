@@ -43,19 +43,19 @@
     <main class="main-content">
         <div class="content-header">
             <div>
-                <span class="eyebrow-tag">INTELIGENCIA DE NEGOCIOS · DIRECCIÓN GENERAL</span>
+                <span class="eyebrow-tag" id="bi-admin-eyebrow">INTELIGENCIA DE NEGOCIOS · DIRECCIÓN COMERCIAL &amp; PLANES</span>
                 <h1 class="page-title">Resumen Estratégico TurisMap</h1>
-                <p class="page-subtitle">Flujo ejecutivo de lo estratégico (KPIs) a lo analítico (tendencias) y táctico (operación).</p>
+                <p class="page-subtitle" id="bi-admin-header-subtitle">Monitoreo ejecutivo de ingresos recurrentes (MRR), ticket promedio, adopción de planes destacados y pipeline.</p>
                 <div class="bi-question-pill">
-                    <span>Pregunta clave: ¿Cumplimos la meta de comercios activos, suscripciones y tiempos de aprobación?</span>
+                    <span id="bi-admin-question">Pregunta clave: ¿Alcanzamos la meta de ingresos recurrentes (MRR) e impulsamos los planes $15 y $25?</span>
                 </div>
             </div>
 
             <div class="bi-topbar-controls">
                 <select id="bi-admin-departamento" class="bi-dept-select" aria-label="Departamento BI">
-                    <option value="comercial">Dirección Comercial & Planes</option>
-                    <option value="operaciones">Operaciones & Aprobaciones</option>
-                    <option value="adquisicion">Adquisición & Municipios</option>
+                    <option value="comercial">Dirección Comercial &amp; Planes</option>
+                    <option value="operaciones">Operaciones &amp; Aprobaciones</option>
+                    <option value="adquisicion">Adquisición &amp; Municipios</option>
                 </select>
                 <button type="button" class="btn-secondary" onclick="document.getElementById('modal-bi-reglas-admin').classList.add('active')">
                     Reglas de Semaforización
@@ -88,63 +88,63 @@
 
             <!-- PILAR 1: KPIS CENTRALES -->
             <section class="bi-kpi-grid" id="bi-admin-kpi-grid" aria-label="KPIs Centrales de Administración">
-                <article class="bi-kpi-card" data-bi-kpi="mrr">
+                <article class="bi-kpi-card" data-bi-kpi-slot="0" data-bi-kpi="mrr">
                     <div>
                         <div class="bi-kpi-top">
                             <span class="bi-kpi-accent"></span>
-                            <span class="status-pill status-unpublished"><span class="status-dot"></span>Sin datos</span>
+                            <span class="status-pill status-unpublished" id="bi-kpi-pill-1"><span class="status-dot"></span>Cargando...</span>
                         </div>
-                        <p class="bi-kpi-title">Ingresos Recurrentes (Planes)</p>
+                        <p class="bi-kpi-title" id="bi-kpi-title-1">Ingresos Recurrentes (MRR)</p>
                         <p class="bi-kpi-value" id="bi-kpi-ingresos">$0.00</p>
                     </div>
                     <div class="bi-kpi-footer">
-                        <span>Planes $5 · $15 · $25</span>
-                        <span>MRR</span>
+                        <span id="bi-kpi-sub-1">Planes $5 · $15 · $25</span>
+                        <span id="bi-kpi-cat-1">MRR</span>
                     </div>
                 </article>
 
-                <article class="bi-kpi-card" data-bi-kpi="comercios">
+                <article class="bi-kpi-card" data-bi-kpi-slot="1" data-bi-kpi="comercios">
                     <div>
                         <div class="bi-kpi-top">
                             <span class="bi-kpi-accent"></span>
-                            <span class="status-pill status-unpublished"><span class="status-dot"></span>Sin datos</span>
+                            <span class="status-pill status-unpublished" id="bi-kpi-pill-2"><span class="status-dot"></span>Cargando...</span>
                         </div>
-                        <p class="bi-kpi-title">Comercios Activos en Mapa</p>
-                        <p class="bi-kpi-value" id="bi-kpi-comercios">0</p>
+                        <p class="bi-kpi-title" id="bi-kpi-title-2">Ticket Promedio por Comercio</p>
+                        <p class="bi-kpi-value" id="bi-kpi-comercios">$0.00</p>
                     </div>
                     <div class="bi-kpi-footer">
-                        <span>Publicados en Firestore</span>
-                        <span>Directorio</span>
+                        <span id="bi-kpi-sub-2">MRR / comercios activos</span>
+                        <span id="bi-kpi-cat-2">Ticket</span>
                     </div>
                 </article>
 
-                <article class="bi-kpi-card" data-bi-kpi="conversion">
+                <article class="bi-kpi-card" data-bi-kpi-slot="2" data-bi-kpi="conversion">
                     <div>
                         <div class="bi-kpi-top">
                             <span class="bi-kpi-accent"></span>
-                            <span class="status-pill status-unpublished"><span class="status-dot"></span>Sin datos</span>
+                            <span class="status-pill status-unpublished" id="bi-kpi-pill-3"><span class="status-dot"></span>Cargando...</span>
                         </div>
-                        <p class="bi-kpi-title">Tasa de Aprobación</p>
-                        <p class="bi-kpi-value" id="bi-kpi-conversion">—</p>
+                        <p class="bi-kpi-title" id="bi-kpi-title-3">Comercios en Planes Destacados</p>
+                        <p class="bi-kpi-value" id="bi-kpi-conversion">0 (0%)</p>
                     </div>
                     <div class="bi-kpi-footer">
-                        <span>Meta operativa: ≥ 90%</span>
-                        <span>Solicitudes</span>
+                        <span id="bi-kpi-sub-3">Planes $15 y $25 · Meta ≥ 50%</span>
+                        <span id="bi-kpi-cat-3">Planes</span>
                     </div>
                 </article>
 
-                <article class="bi-kpi-card" data-bi-kpi="riesgo">
+                <article class="bi-kpi-card" data-bi-kpi-slot="3" data-bi-kpi="riesgo">
                     <div>
                         <div class="bi-kpi-top">
                             <span class="bi-kpi-accent"></span>
-                            <span class="status-pill status-unpublished"><span class="status-dot"></span>Sin datos</span>
+                            <span class="status-pill status-unpublished" id="bi-kpi-pill-4"><span class="status-dot"></span>Cargando...</span>
                         </div>
-                        <p class="bi-kpi-title">Solicitudes Estancadas (&gt;24h)</p>
-                        <p class="bi-kpi-value" id="bi-kpi-estancadas">0</p>
+                        <p class="bi-kpi-title" id="bi-kpi-title-4">Ingreso Potencial en Revisión</p>
+                        <p class="bi-kpi-value" id="bi-kpi-estancadas">$0.00</p>
                     </div>
                     <div class="bi-kpi-footer">
-                        <span>Máximo permitido: 1</span>
-                        <span>SLA</span>
+                        <span id="bi-kpi-sub-4">Solicitudes pendientes en cola</span>
+                        <span id="bi-kpi-cat-4">Pipeline</span>
                     </div>
                 </article>
             </section>
@@ -154,23 +154,23 @@
                 <article class="bento-card">
                     <div class="bento-card-header">
                         <div>
-                            <h2 class="bento-card-title">Tendencia Temporal de Solicitudes e Ingresos</h2>
-                            <p class="page-subtitle" style="font-size: 12.5px;">Evolución mensual comparada contra meta</p>
+                            <h2 class="bento-card-title" id="bi-admin-trend-title">Tendencia Temporal de Ingresos (MRR)</h2>
+                            <p class="page-subtitle" id="bi-admin-trend-subtitle" style="font-size: 12.5px;">Ingresos recurrentes estimados de comercios publicados por mes frente a meta ($100)</p>
                         </div>
                         <div class="bi-chart-legend">
-                            <span>■ Real</span>
-                            <span>┄ Meta</span>
+                            <span id="bi-admin-trend-legend-real">■ Real</span>
+                            <span id="bi-admin-trend-legend-meta">┄ Meta</span>
                         </div>
                     </div>
 
                     <div class="bi-chart-box">
                         <div class="bi-bars-stage" id="bi-admin-trend-bars">
-                            <div class="bi-bar-col"><span class="bi-bar-val">0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
-                            <div class="bi-bar-col"><span class="bi-bar-val">0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
-                            <div class="bi-bar-col"><span class="bi-bar-val">0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
-                            <div class="bi-bar-col"><span class="bi-bar-val">0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
-                            <div class="bi-bar-col"><span class="bi-bar-val">0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
-                            <div class="bi-bar-col"><span class="bi-bar-val">0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
+                            <div class="bi-bar-col"><span class="bi-bar-val">$0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
+                            <div class="bi-bar-col"><span class="bi-bar-val">$0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
+                            <div class="bi-bar-col"><span class="bi-bar-val">$0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
+                            <div class="bi-bar-col"><span class="bi-bar-val">$0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
+                            <div class="bi-bar-col"><span class="bi-bar-val">$0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
+                            <div class="bi-bar-col"><span class="bi-bar-val">$0</span><div class="bi-bar-fill" style="height: 8%;"></div></div>
                         </div>
                         <div class="bi-bars-labels" id="bi-admin-trend-labels">
                             <span>Mes 1</span>
@@ -186,10 +186,10 @@
                 <article class="bento-card">
                     <div class="bento-card-header">
                         <div>
-                            <h2 class="bento-card-title">Top Planes y Municipios</h2>
-                            <p class="page-subtitle" style="font-size: 12.5px;">Concentración de demanda comercial</p>
+                            <h2 class="bento-card-title" id="bi-admin-top-title">Distribución por Plan</h2>
+                            <p class="page-subtitle" id="bi-admin-top-subtitle" style="font-size: 12.5px;">Participación de planes $25, $15 y $5 y municipio comercial líder</p>
                         </div>
-                        <span class="bento-step-pill">TOP 4</span>
+                        <span class="bento-step-pill" id="bi-admin-top-badge">PLANES</span>
                     </div>
 
                     <div class="bi-top-list" id="bi-admin-top-list">
@@ -213,7 +213,7 @@
 
                     <div class="bi-rule-footnote">
                         <span>Regla de negocio:</span>
-                        <strong>Priorizar revisión Plan $25 (&lt; 12h)</strong>
+                        <strong id="bi-admin-rule-text">Impulsar migración a planes $15 y $25 y activar ingresos en revisión</strong>
                     </div>
                 </article>
             </section>
@@ -222,8 +222,8 @@
             <section class="table-card-pro" aria-label="Nivel Táctico Operativo">
                 <div style="padding: 20px 24px; border-bottom: 1px solid #E2E8F0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
                     <div>
-                        <h2 class="bento-card-title">Desglose Táctico de Control y Acciones Inmediatas</h2>
-                        <p class="page-subtitle" style="font-size: 12.5px;">Registros prioritarios según reglas de semaforización</p>
+                        <h2 class="bento-card-title" id="bi-admin-tactical-title">Desglose Táctico Comercial y Pipeline</h2>
+                        <p class="page-subtitle" id="bi-admin-tactical-subtitle" style="font-size: 12.5px;">Suscripciones activas e ingresos potenciales pendientes de activación</p>
                     </div>
                     <span class="bento-step-pill" id="bi-admin-tactical-status">EN ESPERA DE DATOS</span>
                 </div>
@@ -309,6 +309,6 @@
     </div>
 </div>
 
-<script th:src="@{/js/dashboard-admin.js(v=1)}"></script>
+<script th:src="@{/js/dashboard-admin.js(v=2)}"></script>
 </body>
 </html>
