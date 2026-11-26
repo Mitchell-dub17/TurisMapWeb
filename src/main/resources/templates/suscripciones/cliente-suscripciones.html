@@ -6,6 +6,81 @@
     <title>TurisMap Socios — Mi Suscripción</title>
     <link rel="stylesheet" href="/css/suscripciones/suscripciones.css" />
     <style>
+        /* Igualar dimensiones y tipografía del sidebar con portal-cliente.html */
+        .sidebar {
+            width: 225px;
+            min-width: 225px;
+            padding: 20px 14px;
+            justify-content: flex-start;
+            gap: 16px;
+        }
+        .sidebar-brand {
+            padding: 2px 6px 10px;
+            gap: 10px;
+        }
+        .brand-pin {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.06);
+            color: #64748b;
+        }
+        .brand-pin svg {
+            width: 16px;
+            height: 16px;
+        }
+        .brand-text h2 {
+            font-size: 1.05rem;
+            line-height: 1.15;
+        }
+        .brand-text span {
+            font-size: 0.8rem;
+            text-transform: none;
+            letter-spacing: 0;
+            font-weight: 600;
+            color: #818cf8;
+        }
+        .sidebar-nav {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .sidebar-nav .nav-link {
+            font-size: 0.85rem;
+            font-weight: 500;
+            padding: 9px 14px;
+            border-radius: 10px;
+        }
+        .sidebar-footer {
+            margin-top: 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .sidebar-footer .btn-logout {
+            font-size: 0.82rem;
+            font-weight: 600;
+            padding: 9px 12px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        .sidebar-note {
+            padding-top: 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .sidebar-note strong {
+            display: block;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #e2e8f0;
+            margin-bottom: 4px;
+        }
+        .sidebar-note p {
+            font-size: 0.72rem;
+            line-height: 1.4;
+            color: #94a3b8;
+            margin: 0;
+        }
         /* Estilos complementarios para escalabilidad multi-negocio (1, 3, 5+ comercios) */
         .membership-hero {
             display: grid;
@@ -226,32 +301,37 @@
 <body>
 <!-- Sidebar Portal de Socios -->
 <aside class="sidebar">
-    <div>
-        <div class="sidebar-brand">
-            <div class="brand-pin">
-                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>
-            </div>
-            <div class="brand-text">
-                <h2>TurisMap</h2>
-                <span>Socios</span>
-            </div>
+    <div class="sidebar-brand">
+        <div class="brand-pin">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>
         </div>
-
-        <nav class="sidebar-nav">
-            <a href="/portal-cliente" class="nav-link">
-                <span>Mis negocios</span>
-            </a>
-            <a href="/portal-cliente#solicitudes" class="nav-link">
-                <span>Solicitudes</span>
-            </a>
-            <a href="/suscripciones/cliente" class="nav-link active">
-                <span>Mi Suscripción</span>
-            </a>
-        </nav>
+        <div class="brand-text">
+            <h2>TurisMap</h2>
+            <span>Socios</span>
+        </div>
     </div>
 
+    <nav class="sidebar-nav">
+        <a href="/portal-cliente/dashboard" class="nav-link">
+            <span>Dashboard BI</span>
+        </a>
+        <a href="/portal-cliente" class="nav-link">
+            <span>Mis negocios</span>
+        </a>
+        <a href="/portal-cliente#solicitudes" class="nav-link">
+            <span>Solicitudes</span>
+        </a>
+        <a href="/suscripciones/cliente" class="nav-link active">
+            <span>Mi Suscripción</span>
+        </a>
+    </nav>
+
     <div class="sidebar-footer">
-        <a href="/login" id="btn-logout-cliente-sub" class="btn-logout">Cerrar Sesión</a>
+        <a href="/login" id="btn-logout-cliente-sub" class="btn-logout">Cerrar sesión</a>
+        <div class="sidebar-note">
+            <strong>Tu espacio de gestión</strong>
+            <p>Administra cada comercio desde su propia ficha.</p>
+        </div>
     </div>
 </aside>
 
@@ -318,12 +398,6 @@
     <section id="tab-planes" class="tab-section">
         <div class="white-card">
             <span class="section-kicker">Selección de Plan</span>
-
-            <div class="billing-toggle">
-                <span id="lbl-mensual" style="color: var(--text-main);">Mensual</span>
-                <button type="button" id="btn-ciclo-pago" class="switch-btn" aria-label="Cambiar ciclo"></button>
-                <span id="lbl-anual" style="color: var(--text-muted);">Anual (20% desc.)</span>
-            </div>
 
             <div class="plans-grid">
                 <div class="plan-box" data-plan-id="basico" data-plan-nombre="Emprendedor Ruta">
