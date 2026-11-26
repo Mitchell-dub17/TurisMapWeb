@@ -75,6 +75,15 @@ public class WebController {
     public String verDashboardAdmin() {
         return "dashboard-admin";
     }
+    @GetMapping("/admin/sectores")
+    public String vistaSectoresPublicos() {
+        return "admin/sectores-lista";
+    }
+
+    @GetMapping("/admin/sectores/nuevo")
+    public String vistaNuevoSectorPublico() {
+        return "admin/sectores-nuevo";
+    }
 
     // =========================================================================
     // PORTAL DE CLIENTES

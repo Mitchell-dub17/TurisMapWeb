@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registrar Sector Público | TurisMap Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-main: #f3f5f9;
+            --bg-sidebar: #0e101a;
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --primary-soft: #e0e7ff;
+            --text-dark: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-dark);
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* Estilos del Sidebar (compatibles con admin-sidebar.html) */
+        .sidebar {
+            width: 260px;
+            background-color: var(--bg-sidebar);
+            color: #cbd5e1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 24px 16px;
+            flex-shrink: 0;
+        }
+        .sidebar-brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 24px; }
+        .brand-icon {
+            width: 38px; height: 38px; border-radius: 10px;
+            background: rgba(79, 70, 229, 0.2); color: #818cf8;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .brand-text h2 { font-size: 16px; font-weight: 700; color: #ffffff; line-height: 1.2; }
+        .brand-text small { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: #6366f1; }
+        .sidebar-nav { display: flex; flex-direction: column; gap: 6px; }
+        .nav-item, .nav-group-header {
+            display: flex; align-items: center; gap: 12px; width: 100%;
+            padding: 11px 14px; border-radius: 12px; border: none; background: transparent;
+            color: #cbd5e1; font-size: 14px; font-weight: 500; text-decoration: none;
+            cursor: pointer; transition: all 0.2s; font-family: inherit;
+        }
+        .nav-item:hover, .nav-group-header:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+        .nav-item.active { background: var(--primary); color: #fff; font-weight: 600; }
+        .nav-group-header { justify-content: space-between; }
+        .nav-group-header.open { background: rgba(255, 255, 255, 0.06); color: #fff; }
+        .nav-group-title { display: flex; align-items: center; gap: 12px; text-align: left; }
+        .nav-chevron { transition: transform 0.2s; }
+        .nav-group-header.open .nav-chevron { transform: rotate(180deg); }
+        .nav-group-content { display: none; flex-direction: column; gap: 4px; padding-top: 4px; }
+        .nav-group-content.open { display: flex; }
+        .nav-subitem {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 14px 10px 24px; border-radius: 12px;
+            color: #94a3b8; font-size: 13.5px; font-weight: 500; text-decoration: none;
+            transition: all 0.2s;
+        }
+        .nav-subitem:hover { color: #fff; background: rgba(255, 255, 255, 0.05); }
+        .nav-subitem.active { background: var(--primary); color: #fff; font-weight: 600; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35); }
+        .btn-logout {
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            width: 100%; padding: 11px; border-radius: 12px;
+            border: 1px solid rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.08);
+            color: #f87171; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit;
+        }
+
+        /* Contenedor Principal */
+        .main-wrapper {
+            flex: 1;
+            padding: 32px 40px;
+            overflow-y: auto;
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 28px;
+            gap: 16px;
+        }
+        .badge-top {
+            display: inline-block;
+            background-color: var(--primary-soft);
+            color: var(--primary);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            padding: 5px 12px;
+            border-radius: 999px;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+        .page-header h1 { font-size: 28px; font-weight: 800; color: var(--text-dark); margin-bottom: 4px; }
+        .page-header p { font-size: 14px; color: var(--text-muted); }
+
+        .btn-secondary-top {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            color: var(--text-dark);
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-size: 13.5px;
+            font-weight: 600;
+            text-decoration: none;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+            transition: all 0.2s;
+        }
+        .btn-secondary-top:hover { background: #f8fafc; border-color: #cbd5e1; }
+
+        /* Grid de 2 columnas */
+        .content-grid {
+            display: grid;
+            grid-template-columns: 1fr 370px;
+            gap: 28px;
+            align-items: start;
+        }
+
+        .form-column { display: flex; flex-direction: column; gap: 22px; }
+
+        .card-section {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 26px;
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.03);
+        }
+
+        .section-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--primary);
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 20px;
+        }
+
+        .form-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+            margin-bottom: 18px;
+        }
+        .form-group { display: flex; flex-direction: column; gap: 7px; }
+        .form-group.full { margin-bottom: 18px; }
+        .form-group label { font-size: 13px; font-weight: 600; color: #1e293b; }
+        .form-group label span { color: #ef4444; }
+
+        .form-control {
+            width: 100%;
+            padding: 11px 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            font-size: 14px;
+            font-family: inherit;
+            color: var(--text-dark);
+            background: #ffffff;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+        }
+        .form-control[readonly] { background-color: #f8fafc; color: var(--text-muted); }
+        textarea.form-control { resize: vertical; min-height: 92px; }
+
+        /* Contenedor del Minimapa */
+        .minimapa-box {
+            width: 100%;
+            height: 270px;
+            border-radius: 12px;
+            border: 1.5px dashed #cbd5e1;
+            background: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            color: var(--text-muted);
+            margin-bottom: 18px;
+            text-align: center;
+            padding: 16px;
+        }
+        .minimapa-box svg { color: var(--primary); }
+        .minimapa-box strong { font-size: 14px; color: var(--text-dark); }
+        .minimapa-box span { font-size: 12.5px; }
+
+        /* Dropzone de imágenes */
+        .upload-box {
+            border: 1.5px dashed #cbd5e1;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            background: #f8fafc;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+        .upload-box:hover { border-color: var(--primary); }
+        .preview-thumbs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+        .preview-thumbs img {
+            width: 72px; height: 54px; object-fit: cover;
+            border-radius: 8px; border: 1px solid var(--border-color);
+        }
+
+        /* Columna Derecha: Vista Previa en Vivo */
+        .preview-column { position: sticky; top: 24px; }
+        .preview-label {
+            font-size: 11.5px;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            margin-bottom: 12px;
+        }
+        .preview-card {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 18px;
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);
+        }
+        .preview-cover {
+            position: relative;
+            height: 195px;
+            background: #dcdcdc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #9ca3af;
+            font-size: 28px;
+            font-weight: 700;
+            overflow: hidden;
+        }
+        .preview-cover img { width: 100%; height: 100%; object-fit: cover; display: none; }
+        .preview-cat-badge {
+            position: absolute;
+            top: 14px;
+            left: 14px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(15, 23, 42, 0.85);
+            color: #ffffff;
+            font-size: 11.5px;
+            font-weight: 600;
+            padding: 5px 12px;
+            border-radius: 999px;
+        }
+        .preview-body { padding: 20px; }
+        .preview-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .preview-title-row h3 { font-size: 17px; font-weight: 700; color: var(--text-dark); }
+        .badge-public {
+            display: inline-flex; align-items: center; gap: 4px;
+            background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0;
+            font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 8px;
+            white-space: nowrap;
+        }
+        .preview-location {
+            display: flex; align-items: center; gap: 6px;
+            font-size: 13px; font-weight: 500; color: var(--primary);
+            margin-bottom: 12px;
+        }
+        .preview-desc {
+            font-size: 13px; color: var(--text-muted); line-height: 1.5;
+            margin-bottom: 14px;
+        }
+        .preview-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+        .preview-tag {
+            background: var(--primary-soft); color: var(--primary);
+            font-size: 11.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+        }
+        .preview-footer {
+            display: flex; justify-content: space-between; align-items: center;
+            padding-top: 14px; border-top: 1px solid var(--border-color);
+        }
+        .preview-footer-info small { display: block; font-size: 11px; color: var(--text-muted); }
+        .preview-footer-info strong { font-size: 14px; color: var(--text-dark); }
+        .btn-preview-route {
+            display: inline-flex; align-items: center; gap: 6px;
+            background: #f1f5f9; color: var(--primary);
+            font-size: 12px; font-weight: 700; padding: 8px 12px; border-radius: 8px;
+        }
+
+        .btn-submit-main {
+            width: 100%;
+            margin-top: 18px;
+            padding: 13px 20px;
+            background: var(--primary);
+            color: #ffffff;
+            border: none;
+            border-radius: 12px;
+            font-size: 14.5px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 4px 14px rgba(79, 70, 229, 0.3);
+            transition: background 0.2s;
+            font-family: inherit;
+        }
+        .btn-submit-main:hover { background: var(--primary-hover); }
+
+        @media (max-width: 1100px) {
+            .content-grid { grid-template-columns: 1fr; }
+            .preview-column { position: static; }
+        }
+    </style>
+</head>
+<body>
+
+<aside th:replace="~{fragments/admin-sidebar :: sidebar('sectores-nuevo')}"></aside>
+
+<main class="main-wrapper">
+    <header class="page-header">
+        <div>
+            <span class="badge-top">ATRACTIVOS PÚBLICOS</span>
+            <h1>Registrar Sector Público</h1>
+            <p>Añade miradores, parques, lagunas y sitios públicos a la Ruta de las Flores.</p>
+        </div>
+        <a th:href="@{/admin/sectores}" class="btn-secondary-top">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            <span>Ver Registrados</span>
+        </a>
+    </header>
+
+    <form id="form-nuevo-sector" class="content-grid">
+        <!-- Columna Izquierda: Formulario por bloques -->
+        <div class="form-column">
+
+            <!-- Bloque 1: Identidad -->
+            <section class="card-section">
+                <h2 class="section-title">1. IDENTIDAD DEL SECTOR PÚBLICO</h2>
+
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label for="nombre">Nombre del Sector <span>*</span></label>
+                        <input type="text" id="nombre" class="form-control" placeholder="Ej. Mirador de la Cruz" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="municipio">Municipio <span>*</span></label>
+                        <select id="municipio" class="form-control" required>
+                            <option value="" selected disabled>Selecciona ubicación...</option>
+                            <option value="Concepción de Ataco">Concepción de Ataco</option>
+                            <option value="Apaneca">Apaneca</option>
+                            <option value="Juayúa">Juayúa</option>
+                            <option value="Salcoatitán">Salcoatitán</option>
+                            <option value="Nahuizalco">Nahuizalco</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label for="categoria">Categoría (Ícono en el mapa) <span>*</span></label>
+                        <select id="categoria" class="form-control" required>
+                            <option value="" selected disabled>Selecciona una...</option>
+                            <option value="Mirador">Mirador</option>
+                            <option value="Parque / Plaza">Parque / Plaza</option>
+                            <option value="Piscina / Termal">Piscina / Termal</option>
+                            <option value="Laguna">Laguna</option>
+                            <option value="Montaña / Cerro">Montaña / Cerro</option>
+                            <option value="Río / Cascada">Río / Cascada</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="etiquetas">Características (Separadas por coma)</label>
+                        <input type="text" id="etiquetas" class="form-control" placeholder="Ej. Vista panorámica, Senderismo">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="descripcion">Descripción Breve <span>*</span></label>
+                    <textarea id="descripcion" class="form-control" placeholder="Describe qué ofrece este sector público a los visitantes..." required></textarea>
+                </div>
+            </section>
+
+            <!-- Bloque 2: Ubicación GPS y Minimapa -->
+            <section class="card-section">
+                <h2 class="section-title">2. UBICACIÓN GPS Y MINIMAPA</h2>
+
+                <div id="minimapa-sector" class="minimapa-box">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                    <strong>Minimapa Interactivo de Selección</strong>
+                    <span>Haz clic en el punto exacto del mapa para capturar automáticamente la latitud y longitud.</span>
+                </div>
+
+                <div class="form-grid-2" style="margin-bottom: 0;">
+                    <div class="form-group">
+                        <label for="latitud">Latitud GPS (Requerida para la App) <span>*</span></label>
+                        <input type="text" id="latitud" class="form-control" placeholder="Ej. 13.8689" readonly required>
+                    </div>
+                    <div class="form-group">
+                        <label for="longitud">Longitud GPS (Requerida para la App) <span>*</span></label>
+                        <input type="text" id="longitud" class="form-control" placeholder="Ej. -89.8492" readonly required>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Bloque 3: Imágenes -->
+            <section class="card-section">
+                <h2 class="section-title">3. GALERÍA DE IMÁGENES</h2>
+
+                <div class="form-group">
+                    <label for="imagenes">Fotografías del Sector Público <span>*</span></label>
+                    <div class="upload-box" onclick="document.getElementById('imagenes').click()">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                        <p style="font-size: 13.5px; font-weight: 600; margin-top: 6px;">Haz clic para seleccionar imágenes</p>
+                        <span style="font-size: 12px; color: var(--text-muted);">PNG, JPG o WEBP (se mostrarán en la tarjeta de detalle)</span>
+                    </div>
+                    <input type="file" id="imagenes" accept="image/*" multiple style="display: none;">
+                    <div id="preview-thumbs" class="preview-thumbs"></div>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- Columna Derecha: Vista Previa en Vivo -->
+        <aside class="preview-column">
+            <div class="preview-label">VISTA PREVIA EN VIVO (APP TURISMAP)</div>
+
+            <div class="preview-card">
+                <div class="preview-cover">
+                    <span class="preview-cat-badge">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                        <span id="prev-categoria">Categoría</span>
+                    </span>
+                    <span id="prev-sin-imagen">Sin Imagen</span>
+                    <img id="prev-img" alt="Vista previa">
+                </div>
+
+                <div class="preview-body">
+                    <div class="preview-title-row">
+                        <h3 id="prev-nombre">Nombre del Sector</h3>
+                        <span class="badge-public">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                            Público
+                        </span>
+                    </div>
+
+                    <div class="preview-location">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                        <span id="prev-municipio">Municipio seleccionado</span>
+                    </div>
+
+                    <p class="preview-desc" id="prev-descripcion">
+                        Aquí se mostrará la descripción del sector público tal como la leerá el turista al tocar el pin...
+                    </p>
+
+                    <div class="preview-tags" id="prev-tags">
+                        <span class="preview-tag">Vista panorámica</span>
+                    </div>
+
+                    <div class="preview-footer">
+                        <div class="preview-footer-info">
+                            <small>Acceso</small>
+                            <strong>Sector Público</strong>
+                        </div>
+                        <span class="btn-preview-route">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                            Iniciar Ruta
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="btn-submit-main">
+                <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                <span>Guardar en el Mapa</span>
+            </button>
+        </aside>
+    </form>
+</main>
+
+<!-- Script visual para la Vista Previa en Vivo (sin Firebase aún) -->
+<script>
+    document.getElementById('nombre').addEventListener('input', e => {
+        document.getElementById('prev-nombre').textContent = e.target.value.trim() || 'Nombre del Sector';
+    });
+    document.getElementById('municipio').addEventListener('change', e => {
+        document.getElementById('prev-municipio').textContent = e.target.value || 'Municipio seleccionado';
+    });
+    document.getElementById('categoria').addEventListener('change', e => {
+        document.getElementById('prev-categoria').textContent = e.target.value || 'Categoría';
+    });
+    document.getElementById('descripcion').addEventListener('input', e => {
+        document.getElementById('prev-descripcion').textContent = e.target.value.trim() || 'Aquí se mostrará la descripción del sector público tal como la leerá el turista al tocar el pin...';
+    });
+    document.getElementById('etiquetas').addEventListener('input', e => {
+        const cont = document.getElementById('prev-tags');
+        const lista = e.target.value.split(',').map(t => t.trim()).filter(Boolean);
+        cont.innerHTML = lista.length
+            ? lista.map(t => `<span class="preview-tag">${t}</span>`).join('')
+            : '<span class="preview-tag">Vista panorámica</span>';
+    });
+    document.getElementById('imagenes').addEventListener('change', e => {
+        const thumbs = document.getElementById('preview-thumbs');
+        const prevImg = document.getElementById('prev-img');
+        const prevSin = document.getElementById('prev-sin-imagen');
+        thumbs.innerHTML = '';
+        const files = Array.from(e.target.files);
+        if (files.length > 0) {
+            const firstUrl = URL.createObjectURL(files[0]);
+            prevImg.src = firstUrl;
+            prevImg.style.display = 'block';
+            prevSin.style.display = 'none';
+            files.forEach(file => {
+                const img = document.createElement('img');
+                img.src = URL.createObjectURL(file);
+                thumbs.appendChild(img);
+            });
+        }
+    });
+</script>
+</body>
+</html>
