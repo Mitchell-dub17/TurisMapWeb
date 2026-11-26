@@ -2,7 +2,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const API_BASE = "/api/suscripciones";
 
     // =========================================================================
-    // 1. UTILIDADES DE SESIÓN JWT, ESCAPE HTML Y PETICIONES FETCH
+    // 1. UTILIDADES DE SESIÓN JWT / LOCALSTORAGE, ESCAPE HTML Y FETCH
     // =========================================================================
     function escapeHtml(str) {
         return String(str ?? "")
@@ -39,28 +39,40 @@ document.addEventListener("DOMContentLoaded", () => {
         return null;
     }
 
-    function obtenerDatosUsuarioDesdeJWT(token) {
-        if (!token) return null;
-        try {
-            const base64Url = token.split(".")[1];
-            const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-            const jsonPayload = decodeURIComponent(
-                atob(base64)
-                    .split("")
-                    .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-                    .join("")
-            );
-            const claims = JSON.parse(jsonPayload);
-            return {
-                uid: claims.uid || claims.sub || "",
-                correo: claims.email || claims.correo || (String(claims.sub).includes("@") ? claims.sub : ""),
-                nombre: claims.nombre || claims.name || "Socio TurisMap",
-                rol: claims.rol || claims.role || ""
-            };
-        } catch (e) {
-            console.warn("No se pudo decodificar el JWT:", e);
-            return null;
+    function obtenerUsuarioSesion() {
+        const token = obtenerTokenJWT();
+        const correoStorage = (localStorage.getItem("userCorreo") || "").trim();
+        const nombreStorage = (localStorage.getItem("userName") || "").trim();
+        const rolStorage = (localStorage.getItem("userTipo") || "").trim();
+
+        let claims = {};
+        if (token) {
+            try {
+                const base64Url = token.split(".")[1];
+                const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+                const jsonPayload = decodeURIComponent(
+                    atob(base64)
+                        .split("")
+                        .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+                        .join("")
+                );
+                claims = JSON.parse(jsonPayload) || {};
+            } catch (e) {
+                console.warn("No se pudo decodificar el JWT:", e);
+            }
         }
+
+        const sub = String(claims.sub || "").trim();
+        const uid = String(claims.user_id || claims.uid || (!sub.includes("@") ? sub : "")).trim();
+        const correo = String(claims.email || claims.correo || (sub.includes("@") ? sub : "") || correoStorage).trim();
+        const nombre = String(claims.nombre || claims.name || nombreStorage || "Socio TurisMap").trim();
+        const rol = String(claims.rol || claims.role || rolStorage || "").trim();
+
+        // Identificador principal para consultar el backend (UID o correo)
+        const identificador = uid || correo;
+        if (!identificador) return null;
+
+        return { uid, correo, nombre, rol, identificador };
     }
 
     async function apiFetch(url, options = {}) {
@@ -90,14 +102,14 @@ document.addEventListener("DOMContentLoaded", () => {
             case "POR_VENCER":
                 return { clase: "status-vencer", texto: "Por vencer" };
             case "PENDIENTE_PAGO":
-                return { clase: "status-pendiente", texto: "Pendiente" };
+                return { clase: "status-pendiente", texto: "Pendiente de validación" };
             default:
                 return { clase: "status-vencida", texto: "Vencida" };
         }
     }
 
     // =========================================================================
-    // 2. NAVEGACIÓN DE PESTAÑAS Y MODALES GENERALES
+    // 2. NAVEGACIÓN DE PESTAÑAS
     // =========================================================================
     const pillTabs = document.querySelectorAll(".pill-tab");
     const tabSections = document.querySelectorAll(".tab-section");
@@ -121,18 +133,19 @@ document.addEventListener("DOMContentLoaded", () => {
     const contenedorPlanesGrid = document.querySelector("#tab-planes .plans-grid");
     const modalSolicitud = document.getElementById("modal-solicitud");
     let planSeleccionadoId = null;
+    let planSeleccionadoPrecio = 0;
     let esCicloAnual = false;
     let planesCache = [];
+    let detalleClienteCache = null;
 
     if (contenedorPlanesGrid) {
         inicializarVistaCliente();
     }
 
     async function inicializarVistaCliente() {
-        const dropzone = document.getElementById("dropzone-comprobante");
-        if (dropzone && dropzone.parentElement) {
-            dropzone.parentElement.style.display = "none";
-        }
+        document.getElementById("btn-logout-cliente-sub")?.addEventListener("click", () => {
+            ["token", "userTipo", "userName", "userCorreo", "userTelefono"].forEach((k) => localStorage.removeItem(k));
+        });
 
         const switchCiclo = document.getElementById("btn-ciclo-pago");
         if (switchCiclo) {
@@ -149,10 +162,15 @@ document.addEventListener("DOMContentLoaded", () => {
             modalSolicitud?.classList.remove("open");
         });
 
+        document.getElementById("filtro-negocios-cliente")?.addEventListener("input", () => {
+            if (detalleClienteCache) {
+                renderizarNegociosCliente(detalleClienteCache.comercios || [], detalleClienteCache.suscripcion);
+            }
+        });
+
         document.getElementById("btn-enviar-solicitud")?.addEventListener("click", async () => {
-            const token = obtenerTokenJWT();
-            const usuario = obtenerDatosUsuarioDesdeJWT(token);
-            if (!usuario || !usuario.uid) {
+            const usuario = obtenerUsuarioSesion();
+            if (!usuario || !usuario.identificador) {
                 alert("Debes iniciar sesión para solicitar un plan.");
                 return;
             }
@@ -164,6 +182,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 alert("Selecciona un método de pago antes de enviar.");
                 return;
             }
+            if (!referenciaPago) {
+                alert("Ingresa el número de referencia o comprobante.");
+                return;
+            }
 
             const btnEnviar = document.getElementById("btn-enviar-solicitud");
             btnEnviar.disabled = true;
@@ -173,19 +195,21 @@ document.addEventListener("DOMContentLoaded", () => {
                 await apiFetch(`${API_BASE}/solicitar`, {
                     method: "POST",
                     body: JSON.stringify({
-                        uidCliente: usuario.uid,
+                        uidCliente: usuario.identificador,
                         nombreCliente: usuario.nombre,
                         correoCliente: usuario.correo,
                         planId: planSeleccionadoId,
+                        precioFinal: planSeleccionadoPrecio,
+                        ciclo: esCicloAnual ? "anual" : "mensual",
                         metodoPago,
                         referenciaPago
                     })
                 });
 
                 modalSolicitud?.classList.remove("open");
-                alert("Solicitud enviada. Un administrador revisará y activará tu plan.");
+                document.getElementById("input-referencia").value = "";
                 activarTab("tab-estado");
-                await cargarDetalleCliente(usuario.uid);
+                await cargarDetalleCliente(usuario.identificador);
             } catch (err) {
                 alert("No se pudo enviar la solicitud: " + err.message);
             } finally {
@@ -194,21 +218,256 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
 
-        try {
-            planesCache = await apiFetch(`${API_BASE}/planes`);
-            renderizarPlanesCliente(planesCache);
-        } catch (err) {
-            console.error("Error cargando planes:", err);
+        const usuario = obtenerUsuarioSesion();
+        const [resPlanes, resDetalle] = await Promise.allSettled([
+            apiFetch(`${API_BASE}/planes`),
+            usuario ? apiFetch(`${API_BASE}/cliente/${encodeURIComponent(usuario.identificador)}`) : Promise.reject("Sin sesión")
+        ]);
+
+        if (resPlanes.status === "fulfilled" && Array.isArray(resPlanes.value)) {
+            planesCache = resPlanes.value;
         }
 
-        const usuario = obtenerDatosUsuarioDesdeJWT(obtenerTokenJWT());
-        if (usuario && usuario.uid) {
-            await cargarDetalleCliente(usuario.uid);
+        if (resDetalle.status === "fulfilled" && resDetalle.value) {
+            detalleClienteCache = resDetalle.value;
+            aplicarDetalleClienteEnVista(detalleClienteCache);
+        } else {
+            const tituloSin = document.getElementById("titulo-sin-plan");
+            const descSin = document.getElementById("desc-sin-plan");
+            if (tituloSin) tituloSin.textContent = "Aún no tienes una suscripción activa";
+            if (descSin) descSin.textContent = "Selecciona un plan para activar la visibilidad de tus negocios en la aplicación móvil de TurisMap.";
         }
+
+        renderizarPlanesCliente(planesCache);
+    }
+
+    async function cargarDetalleCliente(identificador) {
+        try {
+            const data = await apiFetch(`${API_BASE}/cliente/${encodeURIComponent(identificador)}`);
+            detalleClienteCache = data;
+            aplicarDetalleClienteEnVista(data);
+            renderizarPlanesCliente(planesCache);
+        } catch (err) {
+            console.warn("No se pudo cargar el detalle del cliente:", err.message);
+        }
+    }
+
+    function aplicarDetalleClienteEnVista(data) {
+        const sub = data.suscripcion;
+        const comercios = Array.isArray(data.comercios) ? data.comercios : [];
+        const limiteNegocios = Number(data.limiteNegocios || Math.max(3, comercios.length));
+        const activosCount = comercios.filter((c) => c.activo === true).length;
+
+        const boxSinPlan = document.getElementById("cliente-sin-plan");
+        const boxPlanActivo = document.getElementById("cliente-plan-activo");
+
+        if (sub && boxPlanActivo && boxSinPlan) {
+            const badge = mapearBadgeEstado(sub.estadoVisual || sub.estado);
+            const porcentajeUso = limiteNegocios > 0 ? Math.min(100, Math.round((comercios.length / limiteNegocios) * 100)) : 0;
+            const claseBarra = comercios.length > limiteNegocios ? "exceeded" : (comercios.length === limiteNegocios ? "full" : "");
+            const esPendiente = (sub.estado || "").toUpperCase() === "PENDIENTE_PAGO";
+
+            boxSinPlan.style.display = "none";
+            boxPlanActivo.style.display = "block";
+            boxPlanActivo.innerHTML = `
+                <div class="membership-hero">
+                    <div>
+                        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px;">
+                            <h2 style="font-size: 1.4rem; margin: 0;">${escapeHtml(sub.nombrePlan || sub.planId)}</h2>
+                            <span class="status-badge ${badge.clase}">${badge.texto}</span>
+                        </div>
+                        <p style="color: var(--text-muted); font-size: 0.86rem; margin-bottom: 12px;">
+                            ${sub.accesoPanel
+                ? "Tienes habilitado el Panel Web de Socios para administrar información, galería y reseñas."
+                : "Plan de presencia en la aplicación móvil TurisMap."}
+                        </p>
+
+                        <div class="membership-metrics">
+                            <div class="metric-pill-box">
+                                <small>Tarifa del Plan</small>
+                                <strong>$${Number(sub.precio || 0).toFixed(2)} USD</strong>
+                            </div>
+                            <div class="metric-pill-box">
+                                <small>Vencimiento</small>
+                                <strong>${escapeHtml(sub.fechaVencimientoTexto || "Pendiente")}</strong>
+                            </div>
+                            <div class="metric-pill-box">
+                                <small>Vigencia Restante</small>
+                                <strong>${sub.diasRestantes > 0 ? `${sub.diasRestantes} días` : (esPendiente ? "En revisión" : "Vencido")}</strong>
+                            </div>
+                        </div>
+
+                        ${esPendiente ? `
+                            <div class="alert-banner-pending">
+                                <span>Tu solicitud de plan está en revisión administrativa. Tus negocios se activarán automáticamente al aprobarse.</span>
+                            </div>
+                        ` : ""}
+                    </div>
+
+                    <div class="capacity-panel">
+                        <div class="capacity-header">
+                            <span>Capacidad de Negocios</span>
+                            <span style="color: var(--indigo, #4f46e5);">${comercios.length} de ${limiteNegocios} espacios</span>
+                        </div>
+                        <div class="capacity-bar-track">
+                            <div class="capacity-bar-fill ${claseBarra}" style="width: ${porcentajeUso}%;"></div>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--text-muted);">
+                            <span>${activosCount} ${activosCount === 1 ? "visible" : "visibles"} en la app</span>
+                            <span>${Math.max(0, limiteNegocios - comercios.length)} disponibles</span>
+                        </div>
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-cambiar-plan-cliente" style="margin-top: 6px;">
+                            ${comercios.length >= limiteNegocios ? "Ampliar capacidad del plan" : "Cambiar o renovar plan"}
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById("btn-cambiar-plan-cliente")?.addEventListener("click", () => activarTab("tab-planes"));
+        } else if (boxSinPlan) {
+            document.getElementById("titulo-sin-plan").textContent = "Aún no tienes una suscripción activa";
+            document.getElementById("desc-sin-plan").textContent = "Selecciona un plan para activar la visibilidad de tus negocios en la aplicación móvil de TurisMap.";
+        }
+
+        // Actualizar botón de acción superior de negocios según límite del plan
+        const btnRegNegocio = document.getElementById("btn-registrar-negocio-plan");
+        if (btnRegNegocio && sub && comercios.length >= limiteNegocios) {
+            btnRegNegocio.textContent = "Ampliar plan (+ negocios)";
+            btnRegNegocio.href = "#";
+            btnRegNegocio.onclick = (e) => {
+                e.preventDefault();
+                activarTab("tab-planes");
+            };
+        }
+
+        renderizarNegociosCliente(comercios, sub);
+        renderizarHistorialCliente(sub);
+    }
+
+    function renderizarNegociosCliente(comercios, sub) {
+        const listaNegociosEl = document.getElementById("cliente-lista-negocios");
+        const totalNegociosEl = document.getElementById("cliente-total-negocios");
+        const inputFiltro = document.getElementById("filtro-negocios-cliente");
+
+        if (totalNegociosEl) totalNegociosEl.textContent = comercios.length;
+        if (!listaNegociosEl) return;
+
+        // Mostrar buscador automáticamente cuando hay 2 o más negocios
+        if (inputFiltro) {
+            inputFiltro.style.display = comercios.length >= 2 ? "inline-block" : "none";
+        }
+
+        if (comercios.length === 0) {
+            listaNegociosEl.className = "empty-box";
+            listaNegociosEl.innerHTML = `
+                <h3>Sin negocios vinculados</h3>
+                <p>Aquí se mostrarán tus comercios asociados y si están visibles o pausados según tu suscripción.</p>
+            `;
+            return;
+        }
+
+        const termino = (inputFiltro?.value || "").toLowerCase().trim();
+        const filtrados = comercios.filter((c) => {
+            if (!termino) return true;
+            const texto = `${c.nombre || ""} ${c.categoria || ""} ${c.municipio || ""} ${c.direccion || ""}`.toLowerCase();
+            return texto.includes(termino);
+        });
+
+        listaNegociosEl.className = "client-biz-grid";
+
+        if (filtrados.length === 0) {
+            listaNegociosEl.className = "empty-box";
+            listaNegociosEl.innerHTML = `
+                <h3>Sin coincidencias</h3>
+                <p>No encontramos negocios que coincidan con "${escapeHtml(termino)}".</p>
+            `;
+            return;
+        }
+
+        listaNegociosEl.innerHTML = filtrados
+            .map((c, idx) => {
+                const activo = c.activo === true;
+                const portada = c.imagenPortada || (Array.isArray(c.imagenUrls) && c.imagenUrls[0]) || "";
+                const vencimiento = c.fechaVencimientoTexto || sub?.fechaVencimientoTexto || "Según plan";
+
+                return `
+                    <article class="client-biz-card ${activo ? "" : "paused"}">
+                        <div>
+                            <div class="client-biz-cover">
+                                <span class="client-biz-index">#${idx + 1}</span>
+                                <span class="status-badge ${activo ? "status-activa" : "status-vencida"} client-biz-badge">
+                                    ${activo ? "Visible en App" : "Pausado"}
+                                </span>
+                                ${portada
+                    ? `<img src="${escapeHtml(portada)}" alt="${escapeHtml(c.nombre)}" loading="lazy" onerror="this.style.display='none'">`
+                    : `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`
+                }
+                            </div>
+                            <div class="client-biz-body">
+                                <h3 class="client-biz-title">${escapeHtml(c.nombre || "Comercio sin nombre")}</h3>
+                                <div class="client-biz-meta">
+                                    <div class="client-biz-meta-row">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                                        <span>${escapeHtml(c.categoria || "Comercio local")}</span>
+                                    </div>
+                                    <div class="client-biz-meta-row">
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                                        <span>${escapeHtml(c.municipio || "Ruta de las Flores")}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="client-biz-footer">
+                            <span style="color: var(--text-muted);">Cobertura: <strong>${escapeHtml(vencimiento)}</strong></span>
+                            <a href="/portal-cliente" style="color: var(--indigo, #4f46e5); font-weight: 700; text-decoration: none;">Administrar →</a>
+                        </div>
+                    </article>
+                `;
+            })
+            .join("");
+    }
+
+    function renderizarHistorialCliente(sub) {
+        const historialEl = document.getElementById("cliente-historial-pagos");
+        const pagos = sub && Array.isArray(sub.historialPagos) ? sub.historialPagos : [];
+        if (!historialEl || pagos.length === 0) return;
+
+        historialEl.className = "";
+        historialEl.innerHTML = `
+            <table class="clean-table">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Plan</th>
+                        <th>Método</th>
+                        <th>Referencia</th>
+                        <th>Monto</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${pagos
+            .map(
+                (p) => `
+                        <tr>
+                            <td>${escapeHtml(p.fecha || "-")}</td>
+                            <td>${escapeHtml(p.planNombre || "-")}</td>
+                            <td>${escapeHtml(p.metodoPago || "-")}</td>
+                            <td>${escapeHtml(p.referencia || "-")}</td>
+                            <td><strong>$${Number(p.monto || 0).toFixed(2)}</strong></td>
+                            <td><span class="status-badge status-activa">${escapeHtml(p.estado || "Aprobado")}</span></td>
+                        </tr>
+                    `
+            )
+            .join("")}
+                </tbody>
+            </table>
+        `;
     }
 
     function renderizarPlanesCliente(planes) {
         if (!contenedorPlanesGrid || !Array.isArray(planes) || planes.length === 0) return;
+        const planActualId = detalleClienteCache?.suscripcion?.planId || "";
 
         contenedorPlanesGrid.innerHTML = planes
             .filter((p) => p.activo !== false)
@@ -216,141 +475,49 @@ document.addEventListener("DOMContentLoaded", () => {
                 const precioBase = Number(plan.precio || 0);
                 const precioFinal = esCicloAnual ? (precioBase * 0.8).toFixed(2) : precioBase.toFixed(2);
                 const esDestacado = idx === 1;
+                const esPlanActual = planActualId && planActualId === plan.id;
                 const beneficiosHtml = (plan.beneficios || [])
                     .map((b) => `<li>${escapeHtml(b)}</li>`)
                     .join("");
                 const badgePanel = plan.accesoPanel
                     ? `<li style="color: var(--indigo); font-weight: 600;">Incluye acceso al Panel Web de Socios</li>`
-                    : `<li style="color: var(--text-muted);">Solo presencia en app móvil (sin panel web)</li>`;
+                    : `<li style="color: var(--text-muted);">Presencia en app móvil TurisMap</li>`;
 
                 return `
-          <div class="plan-box ${esDestacado ? "featured" : ""}" data-plan-id="${escapeHtml(plan.id)}">
-            <div>
-              <span class="section-kicker" style="margin-bottom: 6px;">${esDestacado ? "Recomendado" : "Plan TurisMap"}</span>
-              <h3>${escapeHtml(plan.nombre || plan.id)}</h3>
-              <div class="plan-price">$${precioFinal} <span>${escapeHtml(plan.moneda || "USD")} / mes</span></div>
-              <p style="color: var(--text-muted); font-size: 0.84rem;">${escapeHtml(plan.descripcion || "")}</p>
-              <ul class="plan-list">
-                ${beneficiosHtml}
-                ${badgePanel}
-              </ul>
-            </div>
-            <button type="button" class="btn ${esDestacado ? "btn-primary" : "btn-outline"} btn-abrir-solicitud"
-              data-id="${escapeHtml(plan.id)}" data-nombre="${escapeHtml(plan.nombre)}" data-precio="$${precioFinal} ${escapeHtml(plan.moneda || "USD")} / mes">
-              Seleccionar plan
-            </button>
-          </div>
-        `;
+                    <div class="plan-box ${esDestacado ? "featured" : ""}" data-plan-id="${escapeHtml(plan.id)}">
+                        <div>
+                            <span class="section-kicker" style="margin-bottom: 6px;">
+                                ${esPlanActual ? "Tu Plan Actual" : (esDestacado ? "Recomendado" : "Plan TurisMap")}
+                            </span>
+                            <h3>${escapeHtml(plan.nombre || plan.id)}</h3>
+                            <div class="plan-price">$${precioFinal} <span>${escapeHtml(plan.moneda || "USD")} / mes</span></div>
+                            <p style="color: var(--text-muted); font-size: 0.84rem;">${escapeHtml(plan.descripcion || "")}</p>
+                            <ul class="plan-list">
+                                ${beneficiosHtml}
+                                ${badgePanel}
+                            </ul>
+                        </div>
+                        <button type="button" class="btn ${esPlanActual ? "btn-soft" : (esDestacado ? "btn-primary" : "btn-outline")} btn-abrir-solicitud"
+                            data-id="${escapeHtml(plan.id)}"
+                            data-nombre="${escapeHtml(plan.nombre)}"
+                            data-precio-num="${precioFinal}"
+                            data-precio="$${precioFinal} ${escapeHtml(plan.moneda || "USD")} / mes ${esCicloAnual ? "(facturación anual)" : ""}">
+                            ${esPlanActual ? "Renovar este plan" : "Seleccionar plan"}
+                        </button>
+                    </div>
+                `;
             })
             .join("");
 
         contenedorPlanesGrid.querySelectorAll(".btn-abrir-solicitud").forEach((btn) => {
             btn.addEventListener("click", () => {
                 planSeleccionadoId = btn.dataset.id;
+                planSeleccionadoPrecio = Number(btn.dataset.precioNum || 0);
                 document.getElementById("modal-plan-titulo").textContent = btn.dataset.nombre;
                 document.getElementById("modal-plan-tarifa").textContent = `Tarifa seleccionada: ${btn.dataset.precio}`;
                 modalSolicitud?.classList.add("open");
             });
         });
-    }
-
-    async function cargarDetalleCliente(uid) {
-        try {
-            const data = await apiFetch(`${API_BASE}/cliente/${encodeURIComponent(uid)}`);
-            const sub = data.suscripcion;
-            const comercios = data.comercios || [];
-
-            const boxSinPlan = document.getElementById("cliente-sin-plan");
-            const boxPlanActivo = document.getElementById("cliente-plan-activo");
-
-            if (sub && boxPlanActivo && boxSinPlan) {
-                const badge = mapearBadgeEstado(sub.estadoVisual || sub.estado);
-                boxSinPlan.style.display = "none";
-                boxPlanActivo.style.display = "block";
-                boxPlanActivo.innerHTML = `
-          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;">
-            <div>
-              <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
-                <h2 style="font-size: 1.35rem;">${escapeHtml(sub.nombrePlan || sub.planId)}</h2>
-                <span class="status-badge ${badge.clase}">${badge.texto}</span>
-              </div>
-              <p style="color: var(--text-muted); font-size: 0.86rem;">
-                Tarifa: <strong>$${Number(sub.precio || 0).toFixed(2)} USD</strong> ·
-                Vencimiento: <strong>${escapeHtml(sub.fechaVencimientoTexto || "Pendiente de activación")}</strong>
-                ${sub.diasRestantes > 0 ? `(${sub.diasRestantes} días restantes)` : ""}
-              </p>
-              <p style="font-size: 0.82rem; color: var(--indigo); margin-top: 4px; font-weight: 600;">
-                ${sub.accesoPanel ? "✓ Panel Web habilitado" : "Plan básico sin acceso a panel administrativo"}
-              </p>
-            </div>
-            <button type="button" class="btn btn-outline btn-sm" id="btn-cambiar-plan-cliente">Cambiar o renovar plan</button>
-          </div>
-        `;
-                document.getElementById("btn-cambiar-plan-cliente")?.addEventListener("click", () => activarTab("tab-planes"));
-            }
-
-            const listaNegociosEl = document.getElementById("cliente-lista-negocios");
-            const totalNegociosEl = document.getElementById("cliente-total-negocios");
-            if (totalNegociosEl) totalNegociosEl.textContent = comercios.length;
-
-            if (listaNegociosEl && comercios.length > 0) {
-                listaNegociosEl.className = "";
-                listaNegociosEl.innerHTML = comercios
-                    .map((c) => {
-                        const activo = c.activo === true;
-                        return `
-              <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border: 1px solid var(--border-card); border-radius: 12px; margin-bottom: 10px; background: #fff;">
-                <div>
-                  <strong style="display: block; font-size: 0.92rem;">${escapeHtml(c.nombre || "Comercio sin nombre")}</strong>
-                  <span style="font-size: 0.8rem; color: var(--text-muted);">${escapeHtml(c.direccion || c.municipio || "Ruta de las Flores")}</span>
-                </div>
-                <span class="status-badge ${activo ? "status-activa" : "status-vencida"}">
-                  ${activo ? "Visible en App" : "Pausado"}
-                </span>
-              </div>
-            `;
-                    })
-                    .join("");
-            }
-
-            const historialEl = document.getElementById("cliente-historial-pagos");
-            const pagos = (sub && Array.isArray(sub.historialPagos)) ? sub.historialPagos : [];
-            if (historialEl && pagos.length > 0) {
-                historialEl.className = "";
-                historialEl.innerHTML = `
-          <table class="clean-table">
-            <thead>
-              <tr>
-                <th>Fecha</th>
-                <th>Plan</th>
-                <th>Método</th>
-                <th>Referencia</th>
-                <th>Monto</th>
-                <th>Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${pagos
-                    .map(
-                        (p) => `
-                <tr>
-                  <td>${escapeHtml(p.fecha || "-")}</td>
-                  <td>${escapeHtml(p.planNombre || "-")}</td>
-                  <td>${escapeHtml(p.metodoPago || "-")}</td>
-                  <td>${escapeHtml(p.referencia || "-")}</td>
-                  <td><strong>$${Number(p.monto || 0).toFixed(2)}</strong></td>
-                  <td><span class="status-badge status-activa">${escapeHtml(p.estado || "Aprobado")}</span></td>
-                </tr>
-              `
-                    )
-                    .join("")}
-            </tbody>
-          </table>
-        `;
-            }
-        } catch (err) {
-            console.warn("No se pudo cargar el detalle del cliente:", err.message);
-        }
     }
 
     // =========================================================================
@@ -419,7 +586,6 @@ document.addEventListener("DOMContentLoaded", () => {
             console.warn("No se pudieron cargar usuarios:", err.message);
         }
 
-        // Modal Asignar Suscripción Manual
         document.getElementById("btn-abrir-asignar")?.addEventListener("click", () => modalAsignar?.classList.add("open"));
         document.getElementById("btn-cerrar-asignar")?.addEventListener("click", () => modalAsignar?.classList.remove("open"));
 
@@ -430,7 +596,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const dias = parseInt(document.getElementById("admin-input-dias")?.value || "30", 10);
 
             if (!uidCliente || !planId) {
-                alert("Ingresa el UID del cliente y selecciona un plan.");
+                alert("Ingresa el UID o correo del cliente y selecciona un plan.");
                 return;
             }
 
@@ -462,7 +628,6 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
 
-        // Modal de Confirmación para Pausar / Activar Comercio
         document.getElementById("btn-cancelar-comercio")?.addEventListener("click", cerrarModalConfirmComercio);
         modalConfirmComercio?.addEventListener("click", (e) => {
             if (e.target === modalConfirmComercio) cerrarModalConfirmComercio();
@@ -475,7 +640,6 @@ document.addEventListener("DOMContentLoaded", () => {
             await cambiarVisibilidadComercio(comercioId, nuevoEstadoActivo, nombreNegocio, btnEl);
         });
 
-        // Acciones del Drawer lateral (Aprobar / Marcar Vencida)
         document.getElementById("btn-cerrar-drawer")?.addEventListener("click", cerrarDrawer);
         drawerBackdrop?.addEventListener("click", cerrarDrawer);
 
@@ -529,7 +693,7 @@ document.addEventListener("DOMContentLoaded", () => {
             btnAceptar.style.background = "";
             btnAceptar.style.borderColor = "";
         } else {
-            iconoEl.textContent = "⚠";
+            iconoEl.textContent = "!";
             iconoEl.style.background = "rgba(239, 68, 68, 0.12)";
             iconoEl.style.color = "#dc2626";
             kickerEl.textContent = "Advertencia de Visibilidad";
@@ -555,13 +719,13 @@ document.addEventListener("DOMContentLoaded", () => {
             renderizarTablaAdmin();
         } catch (err) {
             tbodyAdmin.innerHTML = `
-        <tr>
-          <td colspan="7" style="padding: 36px 16px; text-align: center; color: var(--red-text);">
-            <strong>No se pudieron cargar las suscripciones</strong>
-            <div style="font-size: 0.84rem; margin-top: 4px;">${escapeHtml(err.message)}</div>
-          </td>
-        </tr>
-      `;
+                <tr>
+                    <td colspan="7" style="padding: 36px 16px; text-align: center; color: var(--red-text);">
+                        <strong>No se pudieron cargar las suscripciones</strong>
+                        <div style="font-size: 0.84rem; margin-top: 4px;">${escapeHtml(err.message)}</div>
+                    </td>
+                </tr>
+            `;
         }
     }
 
@@ -620,13 +784,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (filtradas.length === 0) {
             tbodyAdmin.innerHTML = `
-        <tr id="fila-vacia-admin">
-          <td colspan="7" style="padding: 44px 16px; text-align: center;">
-            <strong style="display: block; font-size: 0.98rem; margin-bottom: 4px;">Sin suscripciones para mostrar</strong>
-            <span style="color: var(--text-muted); font-size: 0.85rem;">No hay registros que coincidan con el filtro actual.</span>
-          </td>
-        </tr>
-      `;
+                <tr id="fila-vacia-admin">
+                    <td colspan="7" style="padding: 44px 16px; text-align: center;">
+                        <strong style="display: block; font-size: 0.98rem; margin-bottom: 4px;">Sin suscripciones para mostrar</strong>
+                        <span style="color: var(--text-muted); font-size: 0.85rem;">No hay registros que coincidan con el filtro actual.</span>
+                    </td>
+                </tr>
+            `;
             return;
         }
 
@@ -775,12 +939,12 @@ document.addEventListener("DOMContentLoaded", () => {
         suscripcionSeleccionadaDrawer = sub;
         document.getElementById("drawer-nombre").textContent = sub.nombreCliente || sub.uidCliente;
         document.getElementById("drawer-subtitulo").innerHTML = `
-      Plan: <strong>${escapeHtml(sub.nombrePlan)}</strong> ($${Number(sub.precio || 0).toFixed(2)} USD)<br>
-      UID: <code>${escapeHtml(sub.uidCliente || "-")}</code><br>
-      Negocios vinculados: <strong>${sub.cantidadNegocios || 0}</strong><br>
-      Método: ${escapeHtml(sub.metodoPago || "No especificado")} ${sub.referenciaPago ? `· Ref: ${escapeHtml(sub.referenciaPago)}` : ""}<br>
-      Vencimiento: ${escapeHtml(sub.fechaVencimientoTexto || "Sin definir")}
-    `;
+            Plan: <strong>${escapeHtml(sub.nombrePlan)}</strong> ($${Number(sub.precio || 0).toFixed(2)} USD)<br>
+            UID: <code>${escapeHtml(sub.uidCliente || "-")}</code><br>
+            Negocios vinculados: <strong>${sub.cantidadNegocios || 0}</strong><br>
+            Método: ${escapeHtml(sub.metodoPago || "No especificado")} ${sub.referenciaPago ? `· Ref: ${escapeHtml(sub.referenciaPago)}` : ""}<br>
+            Vencimiento: ${escapeHtml(sub.fechaVencimientoTexto || "Sin definir")}
+        `;
         drawer?.classList.add("open");
         drawerBackdrop?.classList.add("open");
     }
