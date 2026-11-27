@@ -47,22 +47,24 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> auth
 
-                        // 1. Habilitar despachos asíncronos para CompletableFuture
-                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
+                        // 1. Habilitar despachos asíncronos y de error interno
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
 
                         // 2. Preflight de CORS
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                        // 3. Vistas web (renderizadas por WebController y JS)
-                        .requestMatchers(
+                        // 3. Vistas web (renderizadas por WebController y protegidas por JWT en JS)
+                        .requestMatchers(HttpMethod.GET,
                                 "/",
                                 "/inicio",
                                 "/login",
                                 "/registro",
                                 "/admin",
-                                "/admin/dashboard",
+                                "/admin/**",
                                 "/portal-cliente",
-                                "/portal-cliente/dashboard"
+                                "/portal-cliente/**",
+                                "/suscripciones",
+                                "/suscripciones/**"
                         ).permitAll()
 
                         // 4. Recursos estáticos
@@ -79,16 +81,20 @@ public class SecurityConfig {
 
                         // 6. Consultas públicas de lugares y reseñas para la web y app
                         .requestMatchers(HttpMethod.GET, "/api/lugares", "/api/lugares/**", "/api/resenas/destino/**", "/api/resenas/*").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/solicitudes/planes").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/solicitudes/planes", "/api/suscripciones/planes").permitAll()
 
                         // 7. API Administrativa exclusiva
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/suscripciones", "/api/suscripciones/clientes-disponibles").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/suscripciones/asignar").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/suscripciones/**").hasRole("ADMIN")
 
                         // ==============================================================
                         // REGLAS 1 Y 2: Solo roles ADMIN y CLIENTE acceden a la gestión
                         // Los que tienen plan Básico o rol VIAJERO son rechazados aquí
                         // ==============================================================
                         .requestMatchers("/api/archivos/**").hasAnyRole("ADMIN", "CLIENTE")
+                        .requestMatchers("/api/suscripciones/cliente/**", "/api/suscripciones/solicitar").hasAnyRole("ADMIN", "CLIENTE")
 
                         // Todo lo demás requiere autenticación válida
                         .anyRequest().authenticated()
@@ -117,11 +123,6 @@ public class SecurityConfig {
         return http.build();
     }
 
-    /**
-     * Manejador para la Regla 3:
-     * Si un usuario intenta realizar acciones sin el rol requerido,
-     * devuelve el mensaje de acceso denegado acordado.
-     */
     @Bean
     public AccessDeniedHandler customAccessDeniedHandler() {
         return (request, response, accessDeniedException) -> {

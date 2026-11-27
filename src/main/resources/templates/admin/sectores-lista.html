@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sectores Públicos | TurisMap Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-main: #f3f5f9;
+            --bg-sidebar: #0e101a;
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --primary-soft: #e0e7ff;
+            --text-dark: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg-main); color: var(--text-dark); display: flex; min-height: 100vh; }
+
+        /* Sidebar */
+        .sidebar { width: 260px; background: var(--bg-sidebar); color: #cbd5e1; display: flex; flex-direction: column; justify-content: space-between; padding: 24px 16px; flex-shrink: 0; }
+        .sidebar-brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 24px; }
+        .brand-icon { width: 38px; height: 38px; border-radius: 10px; background: rgba(79, 70, 229, 0.2); color: #818cf8; display: flex; align-items: center; justify-content: center; }
+        .brand-text h2 { font-size: 16px; font-weight: 700; color: #fff; line-height: 1.2; }
+        .brand-text small { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: #6366f1; }
+        .sidebar-nav { display: flex; flex-direction: column; gap: 6px; }
+        .nav-item, .nav-group-header { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 14px; border-radius: 12px; border: none; background: transparent; color: #cbd5e1; font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer; transition: all 0.2s; font-family: inherit; }
+        .nav-item:hover, .nav-group-header:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+        .nav-group-header { justify-content: space-between; }
+        .nav-group-header.open { background: rgba(255, 255, 255, 0.06); color: #fff; }
+        .nav-group-title { display: flex; align-items: center; gap: 12px; }
+        .nav-chevron { transition: transform 0.2s; }
+        .nav-group-header.open .nav-chevron { transform: rotate(180deg); }
+        .nav-group-content { display: none; flex-direction: column; gap: 4px; padding-top: 4px; }
+        .nav-group-content.open { display: flex; }
+        .nav-subitem { display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 24px; border-radius: 12px; color: #94a3b8; font-size: 13.5px; font-weight: 500; text-decoration: none; transition: all 0.2s; }
+        .nav-subitem:hover { color: #fff; background: rgba(255, 255, 255, 0.05); }
+        .nav-subitem.active { background: var(--primary); color: #fff; font-weight: 600; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35); }
+        .btn-logout { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 11px; border-radius: 12px; border: 1px solid rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.08); color: #f87171; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
+
+        /* Contenido */
+        .main-wrapper { flex: 1; padding: 32px 40px; overflow-y: auto; }
+        .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 28px; gap: 16px; }
+        .badge-top { display: inline-block; background: var(--primary-soft); color: var(--primary); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; padding: 5px 12px; border-radius: 999px; margin-bottom: 10px; text-transform: uppercase; }
+        .page-header h1 { font-size: 28px; font-weight: 800; color: var(--text-dark); margin-bottom: 4px; }
+        .page-header p { font-size: 14px; color: var(--text-muted); }
+
+        .btn-primary-top {
+            display: inline-flex; align-items: center; gap: 8px;
+            background: var(--primary); color: #fff; padding: 11px 18px;
+            border-radius: 10px; font-size: 13.5px; font-weight: 600; text-decoration: none;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25); transition: background 0.2s;
+        }
+        .btn-primary-top:hover { background: var(--primary-hover); }
+
+        .card-section { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 16px; padding: 22px 26px; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.03); margin-bottom: 22px; }
+        .filters-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; }
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+        .form-group label { font-size: 12.5px; font-weight: 600; color: #334155; }
+        .form-control { width: 100%; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; font-family: inherit; color: var(--text-dark); background: #fff; }
+        .form-control:focus { outline: none; border-color: var(--primary); }
+
+        /* Tabla */
+        .table-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.03); }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        thead { background: #f8fafc; border-bottom: 1px solid var(--border-color); }
+        th { padding: 14px 20px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+        td { padding: 16px 20px; border-bottom: 1px solid var(--border-color); font-size: 14px; vertical-align: middle; }
+        tbody tr:hover { background: #f8fafc; }
+        .sector-thumb { width: 68px; height: 50px; border-radius: 10px; object-fit: cover; background: #e2e8f0; display: flex; align-items: center; justify-content: center; color: #64748b; }
+        .sector-name { font-weight: 700; color: var(--text-dark); margin-bottom: 3px; }
+        .sector-desc { font-size: 12.5px; color: var(--text-muted); max-width: 290px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cat-pill { display: inline-flex; align-items: center; gap: 6px; background: var(--primary-soft); color: var(--primary); font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 999px; }
+        .coords-code { font-family: monospace; font-size: 12.5px; background: #f1f5f9; padding: 4px 8px; border-radius: 6px; color: #334155; }
+        .actions-cell { display: flex; justify-content: flex-end; gap: 8px; }
+        .btn-icon { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--border-color); background: #fff; color: #334155; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; }
+        .btn-icon:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
+        .btn-icon.delete:hover { border-color: #ef4444; color: #ef4444; background: #fef2f2; }
+
+        /* Modal Edición */
+        .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 50; align-items: center; justify-content: center; padding: 20px; }
+        .modal-backdrop.open { display: flex; }
+        .modal-box { background: #fff; width: 100%; max-width: 580px; border-radius: 18px; overflow: hidden; box-shadow: 0 20px 40px rgba(15, 23, 42, 0.2); }
+        .modal-header { padding: 20px 24px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h2 { font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+        .modal-body { padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+        .modal-footer { padding: 16px 24px; background: #f8fafc; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 10px; }
+        .btn-cancel { padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border-color); background: #fff; font-weight: 600; font-size: 13.5px; cursor: pointer; }
+        .btn-save { padding: 10px 18px; border-radius: 10px; border: none; background: var(--primary); color: #fff; font-weight: 600; font-size: 13.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    </style>
+</head>
+<body>
+
+<aside th:replace="~{fragments/admin-sidebar :: sidebar('sectores-lista')}"></aside>
+
+<main class="main-wrapper">
+    <header class="page-header">
+        <div>
+            <span class="badge-top">ATRACTIVOS PÚBLICOS</span>
+            <h1>Sectores Públicos Registrados</h1>
+            <p>Administra, edita descripciones o agrega nuevas fotografías a los puntos del mapa.</p>
+        </div>
+        <a th:href="@{/admin/sectores/nuevo}" class="btn-primary-top">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>Nuevo Sector Público</span>
+        </a>
+    </header>
+
+    <!-- Filtros -->
+    <section class="card-section">
+        <div class="filters-grid">
+            <div class="form-group">
+                <label for="filtro-nombre">Buscar sector</label>
+                <input type="text" id="filtro-nombre" class="form-control" placeholder="Ej. Mirador de la Cruz, Laguna Verde...">
+            </div>
+            <div class="form-group">
+                <label for="filtro-categoria">Categoría</label>
+                <select id="filtro-categoria" class="form-control">
+                    <option value="">Todas las categorías</option>
+                    <option value="Mirador">Mirador</option>
+                    <option value="Parque / Plaza">Parque / Plaza</option>
+                    <option value="Piscina / Termal">Piscina / Termal</option>
+                    <option value="Laguna">Laguna</option>
+                    <option value="Montaña / Cerro">Montaña / Cerro</option>
+                    <option value="Río / Cascada">Río / Cascada</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="filtro-municipio">Municipio</label>
+                <select id="filtro-municipio" class="form-control">
+                    <option value="">Todos los municipios</option>
+                    <option value="Concepción de Ataco">Concepción de Ataco</option>
+                    <option value="Apaneca">Apaneca</option>
+                    <option value="Juayúa">Juayúa</option>
+                    <option value="Salcoatitán">Salcoatitán</option>
+                    <option value="Nahuizalco">Nahuizalco</option>
+                </select>
+            </div>
+        </div>
+    </section>
+
+    <!-- Tabla -->
+    <div class="table-card">
+        <table>
+            <thead>
+            <tr>
+                <th style="width: 90px;">Imagen</th>
+                <th>Sector Público</th>
+                <th>Categoría</th>
+                <th>Municipio</th>
+                <th>Coordenadas</th>
+                <th style="text-align: right;">Acciones</th>
+            </tr>
+            </thead>
+            <tbody id="tbody-sectores">
+            <tr>
+                <td>
+                    <div class="sector-thumb">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                    </div>
+                </td>
+                <td>
+                    <div class="sector-name">Mirador de la Cruz</div>
+                    <div class="sector-desc">Vista panorámica de todo el pueblo de Ataco y sus cafetales.</div>
+                </td>
+                <td>
+                    <span class="cat-pill">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        Mirador
+                    </span>
+                </td>
+                <td>Concepción de Ataco</td>
+                <td><span class="coords-code">13.8689, -89.8492</span></td>
+                <td>
+                    <div class="actions-cell">
+                        <button type="button" class="btn-icon" onclick="abrirModalEditar('Mirador de la Cruz', 'Mirador', 'Vista panorámica de todo el pueblo de Ataco y sus cafetales.')" title="Editar">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        </button>
+                        <button type="button" class="btn-icon delete" title="Eliminar">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+
+<!-- Modal para Editar Sector Público -->
+<div class="modal-backdrop" id="modal-editar">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h2>
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                Editar Sector Público
+            </h2>
+            <button type="button" class="btn-icon" onclick="cerrarModalEditar()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+        <form id="form-editar-sector">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="edit-nombre">Nombre del Sector</label>
+                    <input type="text" id="edit-nombre" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label for="edit-categoria">Categoría</label>
+                    <select id="edit-categoria" class="form-control" required>
+                        <option value="Mirador">Mirador</option>
+                        <option value="Parque / Plaza">Parque / Plaza</option>
+                        <option value="Piscina / Termal">Piscina / Termal</option>
+                        <option value="Laguna">Laguna</option>
+                        <option value="Montaña / Cerro">Montaña / Cerro</option>
+                        <option value="Río / Cascada">Río / Cascada</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="edit-descripcion">Descripción Breve</label>
+                    <textarea id="edit-descripcion" class="form-control" rows="3" required></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="edit-nuevas-fotos">Agregar Nuevas Imágenes</label>
+                    <input type="file" id="edit-nuevas-fotos" class="form-control" accept="image/*" multiple>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-cancel" onclick="cerrarModalEditar()">Cancelar</button>
+                <button type="submit" class="btn-save">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                    Guardar Cambios
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function abrirModalEditar(nombre, categoria, descripcion) {
+        document.getElementById('edit-nombre').value = nombre;
+        document.getElementById('edit-categoria').value = categoria;
+        document.getElementById('edit-descripcion').value = descripcion;
+        document.getElementById('modal-editar').classList.add('open');
+    }
+    function cerrarModalEditar() {
+        document.getElementById('modal-editar').classList.remove('open');
+    }
+</script>
+</body>
+</html>

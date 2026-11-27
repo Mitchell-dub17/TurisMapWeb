@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TurisMap Admin — Gestionar Pueblos</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/admin/admin-pro.css}">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="admin-page">
+<div class="admin-layout">
+    <aside th:replace="~{fragments/admin-sidebar :: sidebar('pueblos')}"></aside>
+
+    <main class="main-content">
+        <div id="panel-tabla-lugares">
+            <div class="content-header">
+                <div>
+                    <span class="page-kicker">Destinos Turísticos</span>
+                    <h1 class="page-title">Pueblos y Atractivos</h1>
+                    <p class="page-subtitle">Administra los municipios principales que componen la Ruta de las Flores.</p>
+                </div>
+                <button type="button" class="btn-primary" onclick="abrirFormLugar()">+ Nuevo Municipio</button>
+            </div>
+
+            <div class="table-card-pro">
+                <div class="table-responsive">
+                    <table class="solicitudes-table">
+                        <thead>
+                        <tr>
+                            <th>MUNICIPIO</th>
+                            <th>CATEGORÍA</th>
+                            <th>CALIFICACIÓN</th>
+                            <th>CLIMA</th>
+                            <th style="text-align: right;">ACCIONES</th>
+                        </tr>
+                        </thead>
+                        <tbody id="tabla-municipios-body">
+                        <tr><td colspan="5" style="text-align:center; padding:36px; color:#64748B;">Cargando municipios...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="panel-form-lugar" class="vista-oculta">
+            <div class="content-header">
+                <div>
+                    <span class="page-kicker">Ficha de Destino</span>
+                    <h1 id="lugar-form-title" class="page-title">Registrar Nuevo Municipio</h1>
+                </div>
+                <button type="button" class="btn-secondary" onclick="cerrarFormLugar()">← Volver al Listado</button>
+            </div>
+
+            <form id="formLugar" class="form-container">
+                <input type="hidden" id="lugar-id" value="">
+
+                <div class="section-title">Información General</div>
+                <div class="form-grid">
+                    <div class="form-group span-2">
+                        <label for="lugar-nombre">Nombre del Pueblo *</label>
+                        <input type="text" id="lugar-nombre" placeholder="Ej. Apaneca" required>
+                    </div>
+                    <div class="form-group span-2">
+                        <label for="lugar-subtitulo">Subtítulo Descriptivo</label>
+                        <input type="text" id="lugar-subtitulo" placeholder="Ej. La ciudad de los vientos y el café">
+                    </div>
+                    <div class="form-group span-2">
+                        <label for="lugar-categoria">Categoría</label>
+                        <input type="text" id="lugar-categoria" value="TODOS">
+                    </div>
+                    <div class="form-group span-2">
+                        <label for="lugar-imagen">URL Imagen Portada</label>
+                        <input type="url" id="lugar-imagen" placeholder="https://...">
+                    </div>
+                    <div class="form-group span-4">
+                        <label for="lugar-historia">Historia y Reseña</label>
+                        <textarea id="lugar-historia" rows="3"></textarea>
+                    </div>
+                    <div class="form-group span-2">
+                        <label for="lugar-ubiCorta">Ubicación Corta</label>
+                        <input type="text" id="lugar-ubiCorta" placeholder="Ahuachapán">
+                    </div>
+                    <div class="form-group span-2">
+                        <label for="lugar-ubiLarga">Ubicación Larga / Carretera</label>
+                        <input type="text" id="lugar-ubiLarga" placeholder="Ahuachapán, Ruta CA-8">
+                    </div>
+                    <div class="form-group span-1">
+                        <label for="lugar-elevacion">Elevación</label>
+                        <input type="text" id="lugar-elevacion" placeholder="1,470 msnm">
+                    </div>
+                    <div class="form-group span-1">
+                        <label for="lugar-clima">Clima Típico</label>
+                        <input type="text" id="lugar-clima" placeholder="16°C a 22°C">
+                    </div>
+                    <div class="form-group span-1">
+                        <label for="lugar-lat">Latitud</label>
+                        <input type="number" step="any" id="lugar-lat" placeholder="13.8569">
+                    </div>
+                    <div class="form-group span-1">
+                        <label for="lugar-lng">Longitud</label>
+                        <input type="number" step="any" id="lugar-lng" placeholder="-89.8033">
+                    </div>
+                    <div class="form-group span-1">
+                        <label for="lugar-calificacion">Calificación</label>
+                        <input type="number" step="0.1" id="lugar-calificacion" placeholder="4.9">
+                    </div>
+                    <div class="form-group span-1">
+                        <label for="lugar-resenas">Cant. Reseñas</label>
+                        <input type="number" id="lugar-resenas" placeholder="120">
+                    </div>
+                    <div class="form-group span-2">
+                        <label for="lugar-tempTit">Mejor Temporada (Título)</label>
+                        <input type="text" id="lugar-tempTit" placeholder="Noviembre a Febrero">
+                    </div>
+                    <div class="form-group span-4">
+                        <label for="lugar-tempDesc">Mejor Temporada (Descripción)</label>
+                        <input type="text" id="lugar-tempDesc" placeholder="Clima fresco y época de corte de café.">
+                    </div>
+                </div>
+
+                <div class="section-title">Estadísticas del Pueblo</div>
+                <div class="form-grid">
+                    <div class="form-group span-2">
+                        <label for="stat-titGral">Título Estadísticas</label>
+                        <input type="text" id="stat-titGral" placeholder="Directorio Activo">
+                    </div>
+                    <div class="form-group span-2">
+                        <label for="stat-descGral">Descripción Estadísticas</label>
+                        <input type="text" id="stat-descGral" placeholder="Comercios verificados">
+                    </div>
+                    <div class="form-group span-1"><input type="text" id="st1-ico" placeholder="Icono 1"><input type="text" id="st1-txt" placeholder="Texto 1"></div>
+                    <div class="form-group span-1"><input type="text" id="st2-ico" placeholder="Icono 2"><input type="text" id="st2-txt" placeholder="Texto 2"></div>
+                    <div class="form-group span-1"><input type="text" id="st3-ico" placeholder="Icono 3"><input type="text" id="st3-txt" placeholder="Texto 3"></div>
+                    <div class="form-group span-1"><input type="text" id="st4-ico" placeholder="Icono 4"><input type="text" id="st4-txt" placeholder="Texto 4"></div>
+                </div>
+
+                <div class="section-title" style="display:flex; justify-content:space-between; align-items:center;">
+                    <span>Atractivos Destacados</span>
+                    <button type="button" class="btn-secondary" onclick="agregarAtractivoFila()">+ Añadir Atractivo</button>
+                </div>
+                <div id="atractivos-container"></div>
+
+                <div class="form-actions">
+                    <button type="button" class="btn-secondary" onclick="cerrarFormLugar()">Cancelar</button>
+                    <button type="submit" class="btn-primary">Guardar Registro</button>
+                </div>
+            </form>
+        </div>
+    </main>
+</div>
+
+<script th:src="@{/js/admin/admin-core.js}"></script>
+<script th:src="@{/js/admin/pueblos.js}"></script>
+</body>
+</html>

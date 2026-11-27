@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TurisMap Admin — Usuarios y Roles</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/admin/admin-pro.css}">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="admin-page">
+<div class="admin-layout">
+    <aside th:replace="~{fragments/admin-sidebar :: sidebar('usuarios')}"></aside>
+
+    <main class="main-content">
+        <div class="content-header">
+            <div>
+                <span class="page-kicker">Control de Acceso</span>
+                <h1 class="page-title">Usuarios y Permisos</h1>
+                <p class="page-subtitle">Modifica privilegios (ADMIN, CLIENTE, VIAJERO) o da de baja cuentas de la plataforma.</p>
+            </div>
+        </div>
+
+        <div class="kpi-grid">
+            <div class="kpi-card" onclick="filtrarUsuarios('TODOS')">
+                <div><span class="kpi-label">Total Cuentas</span><h3 class="kpi-value" id="kpi-usr-total">0</h3></div>
+                <div class="kpi-icon"><i data-lucide="users"></i></div>
+            </div>
+            <div class="kpi-card kpi-approved" onclick="filtrarUsuarios('admin')">
+                <div><span class="kpi-label">Administradores</span><h3 class="kpi-value" id="kpi-usr-admin">0</h3></div>
+                <div class="kpi-icon"><i data-lucide="shield"></i></div>
+            </div>
+            <div class="kpi-card" onclick="filtrarUsuarios('cliente')">
+                <div><span class="kpi-label">Socios / Clientes</span><h3 class="kpi-value" id="kpi-usr-cliente">0</h3></div>
+                <div class="kpi-icon"><i data-lucide="briefcase"></i></div>
+            </div>
+            <div class="kpi-card kpi-pending" onclick="filtrarUsuarios('viajero')">
+                <div><span class="kpi-label">Viajeros</span><h3 class="kpi-value" id="kpi-usr-viajero">0</h3></div>
+                <div class="kpi-icon"><i data-lucide="compass"></i></div>
+            </div>
+        </div>
+
+        <div class="toolbar-card">
+            <div class="search-box-pro">
+                <span><i data-lucide="search"></i></span>
+                <input type="text" id="input-buscar-usuario" placeholder="Buscar por nombre o correo electrónico...">
+            </div>
+            <div class="filter-pills">
+                <button type="button" class="pill-btn active" data-rol="TODOS" onclick="filtrarUsuarios('TODOS')">Todos</button>
+                <button type="button" class="pill-btn" data-rol="admin" onclick="filtrarUsuarios('admin')">Admin</button>
+                <button type="button" class="pill-btn" data-rol="cliente" onclick="filtrarUsuarios('cliente')">Cliente</button>
+                <button type="button" class="pill-btn" data-rol="viajero" onclick="filtrarUsuarios('viajero')">Viajero</button>
+            </div>
+        </div>
+
+        <div class="table-card-pro">
+            <div class="table-responsive">
+                <table class="solicitudes-table">
+                    <thead>
+                    <tr>
+                        <th>NOMBRE COMPLETO</th>
+                        <th>CORREO ELECTRÓNICO</th>
+                        <th>ROL ASIGNADO</th>
+                        <th style="text-align: right;">ACCIONES</th>
+                    </tr>
+                    </thead>
+                    <tbody id="tabla-usuarios-body">
+                    <tr><td colspan="4" style="text-align:center; padding:36px; color:#64748B;">Cargando usuarios...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script th:src="@{/js/admin/admin-core.js}"></script>
+<script th:src="@{/js/admin/usuarios.js}"></script>
+</body>
+</html>
