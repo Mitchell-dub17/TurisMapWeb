@@ -7,6 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
     <style>
         :root {
             --bg-main: #f3f5f9;
@@ -182,26 +183,30 @@
         .form-control[readonly] { background-color: #f8fafc; color: var(--text-muted); }
         textarea.form-control { resize: vertical; min-height: 92px; }
 
-        /* Contenedor del Minimapa */
-        .minimapa-box {
-            width: 100%;
-            height: 270px;
-            border-radius: 12px;
-            border: 1.5px dashed #cbd5e1;
-            background: #f8fafc;
+        /* Contenedor del Minimapa Leaflet */
+        .minimapa-hint {
             display: flex;
-            flex-direction: column;
             align-items: center;
-            justify-content: center;
             gap: 8px;
+            font-size: 13px;
             color: var(--text-muted);
-            margin-bottom: 18px;
-            text-align: center;
-            padding: 16px;
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 12px;
         }
-        .minimapa-box svg { color: var(--primary); }
-        .minimapa-box strong { font-size: 14px; color: var(--text-dark); }
-        .minimapa-box span { font-size: 12.5px; }
+        .minimapa-hint svg { color: var(--primary); flex-shrink: 0; }
+        #minimapa-sector {
+            width: 100%;
+            height: 300px;
+            border-radius: 12px;
+            border: 1px solid #cbd5e1;
+            margin-bottom: 18px;
+            z-index: 1;
+            overflow: hidden;
+            background: #e2e8f0;
+        }
 
         /* Dropzone de imágenes */
         .upload-box {
@@ -380,12 +385,11 @@
                         <label for="categoria">Categoría (Ícono en el mapa) <span>*</span></label>
                         <select id="categoria" class="form-control" required>
                             <option value="" selected disabled>Selecciona una...</option>
-                            <option value="Mirador">Mirador</option>
-                            <option value="Parque / Plaza">Parque / Plaza</option>
-                            <option value="Piscina / Termal">Piscina / Termal</option>
-                            <option value="Laguna">Laguna</option>
-                            <option value="Montaña / Cerro">Montaña / Cerro</option>
-                            <option value="Río / Cascada">Río / Cascada</option>
+                            <option value="mirador">Mirador</option>
+                            <option value="montana">Montaña</option>
+                            <option value="cerro">Cerro</option>
+                            <option value="laguna">Laguna</option>
+                            <option value="rio">Río / Cascada</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -404,20 +408,21 @@
             <section class="card-section">
                 <h2 class="section-title">2. UBICACIÓN GPS Y MINIMAPA</h2>
 
-                <div id="minimapa-sector" class="minimapa-box">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                    <strong>Minimapa Interactivo de Selección</strong>
-                    <span>Haz clic en el punto exacto del mapa para capturar automáticamente la latitud y longitud.</span>
+                <div class="minimapa-hint">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                    <span><strong>Minimapa Interactivo:</strong> Haz clic en el punto exacto del mapa (o arrastra el marcador) para capturar la latitud y longitud.</span>
                 </div>
+
+                <div id="minimapa-sector"></div>
 
                 <div class="form-grid-2" style="margin-bottom: 0;">
                     <div class="form-group">
                         <label for="latitud">Latitud GPS (Requerida para la App) <span>*</span></label>
-                        <input type="text" id="latitud" class="form-control" placeholder="Ej. 13.8689" readonly required>
+                        <input type="text" id="latitud" class="form-control" placeholder="Ej. 13.8689" required>
                     </div>
                     <div class="form-group">
                         <label for="longitud">Longitud GPS (Requerida para la App) <span>*</span></label>
-                        <input type="text" id="longitud" class="form-control" placeholder="Ej. -89.8492" readonly required>
+                        <input type="text" id="longitud" class="form-control" placeholder="Ej. -89.8492" required>
                     </div>
                 </div>
             </section>
@@ -497,45 +502,8 @@
     </form>
 </main>
 
-<!-- Script visual para la Vista Previa en Vivo (sin Firebase aún) -->
-<script>
-    document.getElementById('nombre').addEventListener('input', e => {
-        document.getElementById('prev-nombre').textContent = e.target.value.trim() || 'Nombre del Sector';
-    });
-    document.getElementById('municipio').addEventListener('change', e => {
-        document.getElementById('prev-municipio').textContent = e.target.value || 'Municipio seleccionado';
-    });
-    document.getElementById('categoria').addEventListener('change', e => {
-        document.getElementById('prev-categoria').textContent = e.target.value || 'Categoría';
-    });
-    document.getElementById('descripcion').addEventListener('input', e => {
-        document.getElementById('prev-descripcion').textContent = e.target.value.trim() || 'Aquí se mostrará la descripción del sector público tal como la leerá el turista al tocar el pin...';
-    });
-    document.getElementById('etiquetas').addEventListener('input', e => {
-        const cont = document.getElementById('prev-tags');
-        const lista = e.target.value.split(',').map(t => t.trim()).filter(Boolean);
-        cont.innerHTML = lista.length
-            ? lista.map(t => `<span class="preview-tag">${t}</span>`).join('')
-            : '<span class="preview-tag">Vista panorámica</span>';
-    });
-    document.getElementById('imagenes').addEventListener('change', e => {
-        const thumbs = document.getElementById('preview-thumbs');
-        const prevImg = document.getElementById('prev-img');
-        const prevSin = document.getElementById('prev-sin-imagen');
-        thumbs.innerHTML = '';
-        const files = Array.from(e.target.files);
-        if (files.length > 0) {
-            const firstUrl = URL.createObjectURL(files[0]);
-            prevImg.src = firstUrl;
-            prevImg.style.display = 'block';
-            prevSin.style.display = 'none';
-            files.forEach(file => {
-                const img = document.createElement('img');
-                img.src = URL.createObjectURL(file);
-                thumbs.appendChild(img);
-            });
-        }
-    });
-</script>
+<script th:src="@{/js/admin/admin-core.js}"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script th:src="@{/js/admin/sectores-nuevo.js}"></script>
 </body>
 </html>
