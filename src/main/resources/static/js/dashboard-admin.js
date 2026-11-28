@@ -88,6 +88,7 @@
         departamento: 'comercial',
         semaforo: 'all',
         ultimoResumen: null,
+        cachePorDepartamento: {},
         controladorActual: null,
         secuenciaSolicitud: 0
     };
@@ -248,7 +249,13 @@
         estado.controladorActual = controlador;
         const secuencia = ++estado.secuenciaSolicitud;
 
-        renderizarEstadoCarga(departamento);
+        const resumenEnCache = estado.cachePorDepartamento[departamento];
+        if (resumenEnCache) {
+            estado.ultimoResumen = resumenEnCache;
+            renderizarResumen(resumenEnCache);
+        } else {
+            renderizarEstadoCarga(departamento);
+        }
 
         try {
             const token = localStorage.getItem('token');
@@ -307,6 +314,8 @@
                 return;
             }
 
+            const deptNormalizado = normalizarDepartamento(datos && datos.departamento ? datos.departamento : departamento);
+            estado.cachePorDepartamento[deptNormalizado] = datos;
             estado.ultimoResumen = datos;
             renderizarResumen(datos);
         } catch (error) {
@@ -339,11 +348,32 @@
         if (dom.headerSubtitle) dom.headerSubtitle.textContent = fb.subtituloEncabezado;
         if (dom.question) dom.question.textContent = fb.preguntaClave;
 
+        if (dom.countOk) dom.countOk.textContent = '—';
+        if (dom.countWarn) dom.countWarn.textContent = '—';
+        if (dom.countRisk) dom.countRisk.textContent = '—';
+
+        if (dom.trendTitle) dom.trendTitle.textContent = fb.tituloTendencia;
+        if (dom.trendSubtitle) dom.trendSubtitle.textContent = fb.subtituloTendencia;
+        if (dom.topTitle) dom.topTitle.textContent = fb.tituloTop;
+        if (dom.topSubtitle) dom.topSubtitle.textContent = fb.subtituloTop;
+        if (dom.topBadge) dom.topBadge.textContent = fb.etiquetaTopBadge;
+        if (dom.ruleText) dom.ruleText.textContent = fb.reglaNegocio;
+        if (dom.tacticalTitle) dom.tacticalTitle.textContent = fb.tituloTactico;
+        if (dom.tacticalSubtitle) dom.tacticalSubtitle.textContent = fb.subtituloTactico;
+
         if (dom.tacticalStatus) {
             dom.tacticalStatus.textContent = 'CARGANDO...';
         }
 
-        dom.kpiCards.forEach((slot) => {
+        dom.kpiCards.forEach((slot, idx) => {
+            const kpiFallback = fb.kpis[idx] || fb.kpis[0];
+            if (slot.title) slot.title.textContent = kpiFallback.titulo;
+            if (slot.value) {
+                slot.value.textContent = '—';
+                slot.value.removeAttribute('title');
+            }
+            if (slot.sub) slot.sub.textContent = kpiFallback.subtitulo;
+            if (slot.cat) slot.cat.textContent = kpiFallback.categoria;
             actualizarPillElemento(slot.pill, 'empty', 'Cargando...');
         });
 

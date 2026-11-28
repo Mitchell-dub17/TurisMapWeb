@@ -77,6 +77,34 @@
             cursor: pointer;
             font-family: inherit;
         }
+        /* Mantener fijos los controles superiores del Dashboard BI */
+        .main-content .content-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 20px;
+            flex-wrap: nowrap;
+        }
+        .main-content .content-header > div:first-child {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+        .main-content .bi-topbar-controls {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-left: auto;
+            white-space: nowrap;
+        }
+        @media (max-width: 1024px) {
+            .main-content .content-header {
+                flex-wrap: wrap;
+            }
+            .main-content .bi-topbar-controls {
+                margin-left: 0;
+            }
+        }
     </style>
 </head>
 <body>
