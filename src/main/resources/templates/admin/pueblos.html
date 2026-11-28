@@ -72,8 +72,19 @@
                         <input type="text" id="lugar-categoria" value="TODOS">
                     </div>
                     <div class="form-group span-2">
-                        <label for="lugar-imagen">URL Imagen Portada</label>
-                        <input type="url" id="lugar-imagen" placeholder="https://...">
+                        <label for="lugar-imagen-file">Imagen de Portada (Local o URL)</label>
+                        <input type="file" id="lugar-imagen-file" accept="image/jpeg,image/png,image/webp" style="display:none;">
+                        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                            <button type="button" class="btn-secondary" onclick="document.getElementById('lugar-imagen-file').click()" style="white-space:nowrap;">
+                                Elegir imagen local
+                            </button>
+                            <input type="url" id="lugar-imagen" placeholder="O pega una URL https://..." style="flex:1; min-width:180px;">
+                        </div>
+                        <small id="lugar-imagen-estado" style="display:block; margin-top:4px; color:#64748B;">Formatos JPG, PNG o WebP (máx. 10 MB).</small>
+                        <div id="lugar-imagen-preview-box" style="display:none; margin-top:10px; position:relative; width:160px; height:96px; border-radius:10px; overflow:hidden; border:1px solid #CBD5E1;">
+                            <img id="lugar-imagen-preview" src="" alt="Vista previa portada" style="width:100%; height:100%; object-fit:cover;">
+                            <button type="button" onclick="limpiarImagenPortada()" title="Quitar imagen" style="position:absolute; top:4px; right:4px; background:rgba(15,23,42,0.75); color:#fff; border:none; border-radius:999px; width:22px; height:22px; cursor:pointer; font-size:12px; line-height:1;">✕</button>
+                        </div>
                     </div>
                     <div class="form-group span-4">
                         <label for="lugar-historia">Historia y Reseña</label>
