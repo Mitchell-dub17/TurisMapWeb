@@ -59,6 +59,7 @@ public class SecurityConfig {
                                 "/inicio",
                                 "/login",
                                 "/registro",
+                                "/google-play",
                                 "/admin",
                                 "/admin/**",
                                 "/portal-cliente",

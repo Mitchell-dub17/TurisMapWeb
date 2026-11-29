@@ -97,4 +97,9 @@ public class WebController {
     public String verDashboardCliente() {
         return "dashboard-cliente";
     }
+
+    @GetMapping("/google-play")
+    public String verFichaGooglePlay() {
+        return "google-play";
+    }
 }

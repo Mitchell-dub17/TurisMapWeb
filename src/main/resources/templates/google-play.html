@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TurisMap - Aplicaciones en Google Play</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root {
+            --gp-green: #01875f;
+            --gp-green-hover: #01704f;
+            --gp-green-light: #e6f4ea;
+            --gp-text: #202124;
+            --gp-muted: #5f6368;
+            --gp-border: #dadce0;
+            --gp-bg: #ffffff;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--gp-bg);
+            color: var(--gp-text);
+            line-height: 1.5;
+        }
+
+        /* NAVBAR */
+        .gp-navbar {
+            position: sticky; top: 0; z-index: 100;
+            background: #fff; border-bottom: 1px solid var(--gp-border);
+            height: 64px; padding: 0 24px;
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .gp-nav-left, .gp-tabs, .gp-nav-right { display: flex; align-items: center; height: 100%; }
+        .gp-nav-left { gap: 28px; }
+        .gp-tabs { gap: 24px; }
+        .gp-nav-right { gap: 12px; }
+        .gp-brand {
+            display: flex; align-items: center; gap: 10px;
+            text-decoration: none; color: var(--gp-muted);
+            font-family: 'Plus Jakarta Sans', sans-serif; font-size: 21px; font-weight: 600;
+        }
+        .gp-tab {
+            display: inline-flex; align-items: center; height: 100%;
+            text-decoration: none; color: var(--gp-muted); font-size: 14px; font-weight: 500;
+            border-bottom: 3px solid transparent; padding: 0 4px;
+        }
+        .gp-tab.active { color: var(--gp-green); border-bottom-color: var(--gp-green); }
+        .gp-back-web {
+            font-size: 13px; font-weight: 500; color: var(--gp-green);
+            text-decoration: none; padding: 7px 14px; border-radius: 999px;
+            border: 1px solid var(--gp-border);
+        }
+        .gp-back-web:hover { background: var(--gp-green-light); }
+        .gp-avatar {
+            width: 32px; height: 32px; border-radius: 50%; background: #0f172a; color: #fff;
+            font-size: 13px; font-weight: 600; display: grid; place-items: center;
+        }
+
+        /* CONTENEDOR Y HERO */
+        .gp-container { max-width: 1240px; margin: 0 auto; padding: 36px 24px 72px; }
+        .gp-hero {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 28px;
+            margin-bottom: 36px;
+        }
+        .gp-hero-info { flex: 1; min-width: 0; }
+        .gp-app-title {
+            font-family: 'Plus Jakarta Sans', sans-serif; font-size: clamp(36px, 5vw, 54px);
+            font-weight: 600; line-height: 1.12; letter-spacing: -0.8px; margin-bottom: 8px;
+        }
+        .gp-developer { display: inline-block; color: var(--gp-green); font-size: 16px; font-weight: 500; text-decoration: none; }
+        .gp-developer-sub { font-size: 12px; color: var(--gp-muted); margin-bottom: 24px; }
+
+        .gp-stats-row { display: flex; align-items: center; flex-wrap: wrap; margin-bottom: 28px; }
+        .gp-stat-item { padding: 0 24px; border-right: 1px solid var(--gp-border); text-align: center; }
+        .gp-stat-item:first-child { padding-left: 0; }
+        .gp-stat-item:last-child { border-right: none; }
+        .gp-stat-top { font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 4px; }
+        .gp-stat-bottom { font-size: 12px; color: var(--gp-muted); margin-top: 2px; }
+        .gp-esrb-mini {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 18px; height: 18px; border: 1.5px solid var(--gp-text); font-size: 11px; font-weight: 700;
+        }
+
+        .gp-actions-row { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 20px; }
+        .gp-btn-install {
+            background: var(--gp-green); color: #fff; border: none; border-radius: 8px;
+            padding: 11px 52px; font-size: 14px; font-weight: 500; cursor: pointer;
+        }
+        .gp-btn-install:hover { background: var(--gp-green-hover); }
+        .gp-btn-link {
+            display: inline-flex; align-items: center; gap: 8px; background: transparent; border: none;
+            color: var(--gp-green); font-size: 14px; font-weight: 500; padding: 8px 12px; border-radius: 8px; cursor: pointer;
+        }
+        .gp-btn-link:hover { background: var(--gp-green-light); }
+        .gp-meta-notes { display: flex; flex-wrap: wrap; gap: 20px; font-size: 13px; color: var(--gp-muted); }
+        .gp-meta-note { display: inline-flex; align-items: center; gap: 8px; }
+
+        /* TARJETA QR CENTRAL */
+        .gp-qr-card {
+            width: 188px;
+            padding: 16px 14px 14px;
+            border-radius: 24px;
+            background: #ffffff;
+            border: 1px solid var(--gp-border);
+            box-shadow: 0 4px 18px rgba(32, 33, 36, 0.08);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            flex-shrink: 0;
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        .gp-qr-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 22px rgba(32, 33, 36, 0.12);
+        }
+        .gp-qr-box {
+            width: 136px;
+            height: 136px;
+            padding: 6px;
+            border-radius: 12px;
+            background: #ffffff;
+            border: 1px solid #f1f3f4;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 10px;
+        }
+        .gp-qr-box img,
+        .gp-qr-box canvas {
+            width: 124px !important;
+            height: 124px !important;
+            display: block;
+        }
+        .gp-qr-title {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--gp-text);
+            line-height: 1.25;
+        }
+        .gp-qr-sub {
+            font-size: 11px;
+            color: var(--gp-green);
+            font-weight: 500;
+            margin-top: 2px;
+        }
+
+        /* LOGO DE APP */
+        .gp-app-icon-card {
+            width: 215px; height: 215px; border-radius: 44px; background: #f8f5ee;
+            border: 1px solid #e6e0d4; box-shadow: 0 4px 18px rgba(32, 33, 36, 0.1);
+            display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden;
+        }
+        .gp-app-icon-card img { width: 100%; height: 100%; object-fit: cover; }
+
+        /* LAYOUT 2 COLUMNAS */
+        .gp-body-grid { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 44px; align-items: start; }
+
+        /* CARRUSEL CAPTURAS */
+        .gp-screenshots-track {
+            display: flex; gap: 16px; overflow-x: auto; padding-bottom: 12px; margin-bottom: 34px;
+            scroll-behavior: smooth;
+        }
+        .gp-screenshots-track::-webkit-scrollbar { height: 6px; }
+        .gp-screenshots-track::-webkit-scrollbar-thumb { background: #dadce0; border-radius: 999px; }
+        .gp-shot-item {
+            width: 196px; min-width: 196px; height: 350px; border-radius: 14px;
+            overflow: hidden; border: 1px solid var(--gp-border); background: #0f172a;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); cursor: pointer; position: relative;
+            transition: transform 0.18s ease;
+        }
+        .gp-shot-item:hover { transform: translateY(-3px); }
+        .gp-shot-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .gp-shot-overlay-title {
+            position: absolute; inset: auto 0 0 0; padding: 24px 10px 10px;
+            background: linear-gradient(to top, rgba(15, 23, 42, 0.88), transparent);
+            color: #fff; font-size: 12px; font-weight: 500; text-align: center;
+        }
+
+        /* SECCIONES */
+        .gp-section { margin-bottom: 34px; }
+        .gp-section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+        .gp-section-title { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 19px; font-weight: 600; }
+        .gp-about-text { font-size: 14px; color: var(--gp-muted); line-height: 1.65; margin-bottom: 16px; }
+        .gp-meta-grid { display: flex; gap: 32px; margin-bottom: 16px; font-size: 13px; }
+        .gp-meta-grid strong { display: block; font-weight: 500; color: var(--gp-text); }
+        .gp-meta-grid span { color: var(--gp-muted); }
+        .gp-chips-row { display: flex; flex-wrap: wrap; gap: 10px; }
+        .gp-chip { border: 1px solid var(--gp-border); border-radius: 999px; padding: 6px 14px; font-size: 13px; color: var(--gp-muted); }
+
+        .gp-safety-box {
+            border: 1px solid var(--gp-border); border-radius: 12px; padding: 18px 20px;
+            display: flex; flex-direction: column; gap: 14px; margin-top: 12px;
+        }
+        .gp-safety-row { display: flex; align-items: flex-start; gap: 14px; font-size: 14px; color: var(--gp-muted); }
+        .gp-safety-row strong { display: block; color: var(--gp-text); font-weight: 500; }
+
+        /* CALIFICACIONES */
+        .gp-ratings-box { display: grid; grid-template-columns: 125px 1fr; gap: 24px; align-items: center; margin-bottom: 20px; }
+        .gp-big-score { font-size: 52px; line-height: 1; }
+        .gp-stars-green { color: var(--gp-green); font-size: 14px; letter-spacing: 2px; margin: 6px 0 4px; }
+        .gp-bar-row { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--gp-muted); margin-bottom: 5px; }
+        .gp-bar-track { flex: 1; height: 9px; background: #e8eaed; border-radius: 999px; overflow: hidden; }
+        .gp-bar-fill { height: 100%; background: var(--gp-green); border-radius: 999px; }
+        .gp-review-card { padding: 14px 0; border-top: 1px solid #f1f3f4; }
+        .gp-review-head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+        .gp-review-avatar {
+            width: 32px; height: 32px; border-radius: 50%; background: #e6f4ea; color: var(--gp-green);
+            font-weight: 700; font-size: 13px; display: grid; place-items: center;
+        }
+
+        /* SIDEBAR */
+        .gp-sidebar { display: flex; flex-direction: column; gap: 20px; }
+        .gp-esrb-card {
+            border: 1px solid var(--gp-border); border-radius: 12px; padding: 16px 20px;
+            display: flex; align-items: center; gap: 16px;
+        }
+        .gp-esrb-badge {
+            width: 42px; height: 52px; border: 2px solid var(--gp-text);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            font-weight: 800; font-size: 22px; line-height: 1; flex-shrink: 0;
+        }
+        .gp-esrb-badge span { font-size: 7px; margin-top: 3px; }
+        .gp-support-card { border-top: 1px solid var(--gp-border); padding-top: 14px; }
+        .gp-support-toggle {
+            width: 100%; background: transparent; border: none; display: flex;
+            justify-content: space-between; align-items: center; font-size: 16px; font-weight: 500; cursor: pointer; padding: 6px 0;
+        }
+        .gp-support-body { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; font-size: 13px; color: var(--gp-muted); }
+
+        /* MODALES Y TOAST */
+        .gp-modal-backdrop {
+            position: fixed; inset: 0; background: rgba(32, 33, 36, 0.72);
+            display: none; place-items: center; z-index: 200; padding: 20px;
+        }
+        .gp-modal-backdrop.open { display: grid; }
+        .gp-modal {
+            background: #fff; border-radius: 16px; max-width: 440px; width: 100%;
+            padding: 24px; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.25);
+        }
+        .gp-modal-lightbox { max-width: 420px; text-align: center; padding: 18px; }
+        .gp-modal-lightbox img {
+            max-height: 70vh; width: auto; max-width: 100%; border-radius: 12px;
+            border: 1px solid var(--gp-border); margin-bottom: 12px;
+        }
+        .gp-toast {
+            position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+            background: #202124; color: #fff; padding: 12px 20px; border-radius: 8px;
+            font-size: 14px; display: none; z-index: 300;
+        }
+
+        @media (max-width: 1080px) {
+            .gp-hero { flex-wrap: wrap; }
+            .gp-qr-card { width: 168px; }
+        }
+
+        @media (max-width: 768px) {
+            .gp-hero { flex-direction: column-reverse; align-items: flex-start; gap: 20px; }
+            .gp-app-icon-card { width: 112px; height: 112px; border-radius: 24px; }
+            .gp-qr-card { display: none; }
+            .gp-body-grid { grid-template-columns: 1fr; }
+            .gp-tabs { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<header class="gp-navbar">
+    <div class="gp-nav-left">
+        <a th:href="@{/google-play}" class="gp-brand">
+            <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M3.61 1.814L13.793 12 3.61 22.186a1.98 1.98 0 0 1-.46-1.275V3.09c0-.487.175-.935.46-1.276z"/>
+                <path fill="#34A853" d="M17.596 8.2L6.099 1.644 14.854 10.942 17.596 8.2z"/>
+                <path fill="#FBBC04" d="M21.154 10.928l-3.558-2.028-2.742 2.742 2.742 2.742 3.558-2.028c.83-.473.83-1.955 0-1.428z"/>
+                <path fill="#EA4335" d="M6.099 22.356l11.497-6.556-2.742-2.742-8.755 9.298z"/>
+            </svg>
+            <span>Google Play</span>
+        </a>
+        <nav class="gp-tabs">
+            <a href="#capturas" class="gp-tab">Juegos</a>
+            <a href="#capturas" class="gp-tab active">Aplicaciones</a>
+            <a href="#acerca" class="gp-tab">Libros</a>
+            <a href="#seguridad" class="gp-tab">Niños</a>
+        </nav>
+    </div>
+    <div class="gp-nav-right">
+        <a th:href="@{/}" class="gp-back-web">← Volver a TurisMap Web</a>
+        <div class="gp-avatar">T</div>
+    </div>
+</header>
+
+<main class="gp-container">
+    <section class="gp-hero">
+        <div class="gp-hero-info">
+            <h1 class="gp-app-title">TurisMap</h1>
+            <a th:href="@{/}" class="gp-developer">TurisMap El Salvador · Ruta de las Flores</a>
+            <p class="gp-developer-sub">Turismo y guías locales · Sincronizado con Firebase</p>
+
+            <div class="gp-stats-row">
+                <div class="gp-stat-item">
+                    <div class="gp-stat-top">4.9 ★</div>
+                    <div class="gp-stat-bottom">10 opiniones</div>
+                </div>
+                <div class="gp-stat-item">
+                    <div class="gp-stat-top">10+</div>
+                    <div class="gp-stat-bottom">Descargas</div>
+                </div>
+                <div class="gp-stat-item">
+                    <div class="gp-stat-top"><span class="gp-esrb-mini">E</span></div>
+                    <div class="gp-stat-bottom">Para todos</div>
+                </div>
+            </div>
+
+            <div class="gp-actions-row">
+                <button type="button" class="gp-btn-install" onclick="document.getElementById('modal-instalar').classList.add('open')">Descargar</button>
+                <button type="button" class="gp-btn-link" onclick="compartirFicha()">Compartir</button>
+                <button type="button" class="gp-btn-link" onclick="alternarListaDeseos()"><span id="txt-wishlist">Añadir a la lista de deseos</span></button>
+            </div>
+
+            <div class="gp-meta-notes">
+                <span class="gp-meta-note">Esta aplicación está disponible para tus dispositivos Android</span>
+                <span class="gp-meta-note">Puedes compartir este contenido con tu familia.</span>
+            </div>
+        </div>
+
+        <!-- TARJETA CON CÓDIGO QR PARA DESCARGA MÓVIL -->
+        <div class="gp-qr-card" title="Escanea este código con la cámara de tu teléfono Android">
+            <div class="gp-qr-box" id="gp-qr-code"></div>
+            <span class="gp-qr-title">Escanea para descargar</span>
+            <span class="gp-qr-sub">Android 8.0+ · APK</span>
+        </div>
+
+        <div class="gp-app-icon-card">
+            <img id="gp-logo-img" src="" alt="Logo oficial de TurisMap">
+        </div>
+    </section>
+
+    <div class="gp-body-grid">
+        <div>
+            <!-- CARRUSEL DE CAPTURAS REALES DESDE CLOUDINARY -->
+            <section id="capturas">
+                <div class="gp-screenshots-track" id="gp-screenshots-track"></div>
+            </section>
+
+            <!-- ACERCA DE ESTA APP -->
+            <section class="gp-section" id="acerca">
+                <div class="gp-section-header">
+                    <h2 class="gp-section-title">Acerca de esta app</h2>
+                    <span style="color:var(--gp-muted); font-size:20px;">→</span>
+                </div>
+                <p class="gp-about-text">
+                    <strong>TurisMap</strong> es tu guía turística móvil para recorrer la <strong>Ruta de las Flores en El Salvador</strong>. Explora miradores, cafés de altura, hoteles boutique, restaurantes y sectores públicos georreferenciados en Apaneca, Concepción de Ataco, Juayúa, Salcoatitán y Nahuizalco.
+                </p>
+                <div class="gp-meta-grid">
+                    <div><strong>Actualizado el</strong><span>26 nov 2026</span></div>
+                    <div><strong>Versión</strong><span>1.1.0 (Android)</span></div>
+                </div>
+                <div class="gp-chips-row">
+                    <span class="gp-chip">#1 en Viajes y guías</span>
+                    <span class="gp-chip">Turismo El Salvador</span>
+                    <span class="gp-chip">Mapas y navegación</span>
+                    <span class="gp-chip">Ruta de las Flores</span>
+                </div>
+            </section>
+
+            <!-- SEGURIDAD DE LOS DATOS -->
+            <section class="gp-section" id="seguridad">
+                <div class="gp-section-header">
+                    <h2 class="gp-section-title">Seguridad de los datos</h2>
+                    <span style="color:var(--gp-muted); font-size:20px;">→</span>
+                </div>
+                <div class="gp-safety-box">
+                    <div class="gp-safety-row">
+                        <div><strong>No se comparten datos con terceros</strong><span>Esta aplicación no comparte información personal con empresas externas.</span></div>
+                    </div>
+                    <div class="gp-safety-row">
+                        <div><strong>Datos que puede recoger esta app</strong><span>Ubicación aproximada y precisa para calcular rutas GPS hacia destinos turísticos.</span></div>
+                    </div>
+                    <div class="gp-safety-row">
+                        <div><strong>Los datos se cifran en tránsito</strong><span>Toda la sincronización viaja protegida mediante HTTPS/TLS con Firebase.</span></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CALIFICACIONES -->
+            <section class="gp-section">
+                <div class="gp-section-header">
+                    <h2 class="gp-section-title">Calificaciones y opiniones</h2>
+                    <span style="color:var(--gp-muted); font-size:12px;">Verificadas ✓</span>
+                </div>
+                <div class="gp-ratings-box">
+                    <div>
+                        <div class="gp-big-score">4.9</div>
+                        <div class="gp-stars-green">★★★★★</div>
+                        <div style="font-size:12px; color:var(--gp-muted);">10 opiniones</div>
+                    </div>
+                    <div>
+                        <div class="gp-bar-row"><span>5</span><div class="gp-bar-track"><div class="gp-bar-fill" style="width:92%;"></div></div></div>
+                        <div class="gp-bar-row"><span>4</span><div class="gp-bar-track"><div class="gp-bar-fill" style="width:6%;"></div></div></div>
+                        <div class="gp-bar-row"><span>3</span><div class="gp-bar-track"><div class="gp-bar-fill" style="width:2%;"></div></div></div>
+                        <div class="gp-bar-row"><span>2</span><div class="gp-bar-track"><div class="gp-bar-fill" style="width:0%;"></div></div></div>
+                        <div class="gp-bar-row"><span>1</span><div class="gp-bar-track"><div class="gp-bar-fill" style="width:0%;"></div></div></div>
+                    </div>
+                </div>
+
+                <article class="gp-review-card">
+                    <div class="gp-review-head">
+                        <div class="gp-review-avatar">C</div>
+                        <div>
+                            <div style="font-size:14px; font-weight:500;">Carlos Mendoza</div>
+                            <div style="font-size:12px; color:var(--gp-green);">★★★★★ <span style="color:var(--gp-muted);">· 24 nov 2026</span></div>
+                        </div>
+                    </div>
+                    <p style="font-size:14px; color:var(--gp-muted);">Súper útil para encontrar miradores y cafés en Ataco y Apaneca sin perderse. Las rutas GPS llevan exacto.</p>
+                </article>
+            </section>
+        </div>
+
+        <aside class="gp-sidebar">
+            <div class="gp-esrb-card">
+                <div class="gp-esrb-badge">E<span>ESRB</span></div>
+                <div>
+                    <strong style="display:block; font-size:14px;">Para todos</strong>
+                    <span style="font-size:12px; color:var(--gp-muted);">Contenido apto para todo público</span>
+                </div>
+            </div>
+
+            <div class="gp-support-card">
+                <button type="button" class="gp-support-toggle" onclick="toggleAsistencia()">
+                    <span>Asistencia de la aplicación</span>
+                    <span id="asistencia-arrow">⌃</span>
+                </button>
+                <div class="gp-support-body" id="asistencia-body">
+                    <div><strong style="display:block; color:var(--gp-text);">Sitio web</strong><a th:href="@{/}" style="color:var(--gp-muted);">turismap.sv</a></div>
+                    <div><strong style="display:block; color:var(--gp-text);">Correo de asistencia</strong><span>soporte@turismap.sv</span></div>
+                    <div><strong style="display:block; color:var(--gp-text);">Ubicación</strong><span>Ruta de las Flores, El Salvador</span></div>
+                </div>
+            </div>
+        </aside>
+    </div>
+</main>
+
+<!-- MODAL INSTALAR -->
+<div class="gp-modal-backdrop" id="modal-instalar" onclick="if(event.target===this) this.classList.remove('open')">
+    <div class="gp-modal">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <strong style="font-size:18px;">Instalar TurisMap en Android</strong>
+            <button type="button" onclick="document.getElementById('modal-instalar').classList.remove('open')" style="background:none; border:none; font-size:22px; cursor:pointer;">&times;</button>
+        </div>
+        <p style="font-size:14px; color:var(--gp-muted); margin-bottom:16px;">
+            Descarga el paquete oficial <strong>TurisMap-v1.1.0.apk</strong> para instalarlo en tu smartphone Android (8.0 o superior).
+        </p>
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+            <button type="button" onclick="document.getElementById('modal-instalar').classList.remove('open')" style="background:transparent; border:1px solid var(--gp-border); border-radius:8px; padding:9px 16px; cursor:pointer;">Cancelar</button>
+            <button type="button" id="btn-confirmar-descarga" class="gp-btn-install" style="padding:9px 22px;">Instalar ahora</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL AMPLIAR CAPTURA -->
+<div class="gp-modal-backdrop" id="modal-captura" onclick="if(event.target===this) this.classList.remove('open')">
+    <div class="gp-modal gp-modal-lightbox">
+        <img id="cap-img" src="" alt="Vista previa de captura">
+        <h3 id="cap-titulo" style="font-size:16px; margin-bottom:12px;"></h3>
+        <button type="button" class="gp-btn-install" style="padding:8px 24px;" onclick="document.getElementById('modal-captura').classList.remove('open')">Cerrar</button>
+    </div>
+</div>
+
+<div class="gp-toast" id="gp-toast"></div>
+
+<script>
+    // =========================================================================
+    // CONFIGURACIÓN DE URLS (CLOUDINARY Y DESCARGA DE LA APP)
+    // =========================================================================
+    const URL_LOGO_CLOUDINARY = 'https://res.cloudinary.com/rxxolrbm/image/upload/v1795928713/logo.png';
+
+    // Cuando tengas el enlace directo del APK (en GitHub Releases, Drive o /apk/turismap.apk), pégalo aquí:
+    const URL_DESCARGA_APK = '';
+
+    const CAPTURAS_TURISMAP = [
+        {
+            titulo: 'Explora la Ruta de las Flores',
+            url: 'https://res.cloudinary.com/rxxolrbm/image/upload/v1795928712/captura1.png'
+        },
+        {
+            titulo: 'Cafés, hoteles y cascadas',
+            url: 'https://res.cloudinary.com/rxxolrbm/image/upload/v1795928711/captura2.png'
+        },
+        {
+            titulo: 'Todos los pueblos en una app',
+            url: 'https://res.cloudinary.com/rxxolrbm/image/upload/v1795928712/captura4.png'
+        },
+        {
+            titulo: 'Rutas GPS en tiempo real',
+            url: 'https://res.cloudinary.com/rxxolrbm/image/upload/v1795929133/captura5.png'
+        },
+        {
+            titulo: 'Planifica tu escapada',
+            url: 'https://res.cloudinary.com/rxxolrbm/image/upload/v1795929249/Captura_de_pantalla_2026-11-28_231334.png'
+        }
+    ];
+    // =========================================================================
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const logoImg = document.getElementById('gp-logo-img');
+        logoImg.src = URL_LOGO_CLOUDINARY;
+
+        // Generar QR dinámicamente (apunta al APK si existe, o a la ficha actual)
+        const qrContainer = document.getElementById('gp-qr-code');
+        const destinoQr = URL_DESCARGA_APK.trim() || window.location.href;
+        if (window.QRCode && qrContainer) {
+            new QRCode(qrContainer, {
+                text: destinoQr,
+                width: 124,
+                height: 124,
+                colorDark: '#202124',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        }
+
+        // Botón Instalar ahora
+        document.getElementById('btn-confirmar-descarga')?.addEventListener('click', () => {
+            document.getElementById('modal-instalar').classList.remove('open');
+            if (URL_DESCARGA_APK.trim()) {
+                window.location.href = URL_DESCARGA_APK.trim();
+            } else {
+                mostrarToast('Iniciando descarga de TurisMap v1.1.0...');
+            }
+        });
+
+        // Carrusel de capturas
+        const track = document.getElementById('gp-screenshots-track');
+        CAPTURAS_TURISMAP.forEach((cap) => {
+            const card = document.createElement('article');
+            card.className = 'gp-shot-item';
+            card.innerHTML = `
+                <img src="${cap.url}" alt="${cap.titulo}" loading="lazy">
+                <div class="gp-shot-overlay-title">${cap.titulo}</div>
+            `;
+            card.addEventListener('click', () => {
+                document.getElementById('cap-img').src = cap.url;
+                document.getElementById('cap-titulo').textContent = cap.titulo;
+                document.getElementById('modal-captura').classList.add('open');
+            });
+            track.appendChild(card);
+        });
+    });
+
+    let enListaDeseos = false;
+    function mostrarToast(msg) {
+        const t = document.getElementById('gp-toast');
+        t.textContent = msg;
+        t.style.display = 'block';
+        clearTimeout(window.__gpTimer);
+        window.__gpTimer = setTimeout(() => t.style.display = 'none', 3000);
+    }
+    function compartirFicha() {
+        if (navigator.clipboard) navigator.clipboard.writeText(window.location.href).catch(() => {});
+        mostrarToast('Enlace de TurisMap copiado al portapapeles.');
+    }
+    function alternarListaDeseos() {
+        enListaDeseos = !enListaDeseos;
+        document.getElementById('txt-wishlist').textContent = enListaDeseos ? 'En la lista de deseos ✓' : 'Añadir a la lista de deseos';
+        mostrarToast(enListaDeseos ? 'Añadida a tu lista de deseos.' : 'Quitada de tu lista de deseos.');
+    }
+    function toggleAsistencia() {
+        const body = document.getElementById('asistencia-body');
+        const arrow = document.getElementById('asistencia-arrow');
+        const oculto = body.style.display === 'none';
+        body.style.display = oculto ? 'flex' : 'none';
+        arrow.textContent = oculto ? '⌃' : '⌄';
+    }
+</script>
+</body>
+</html>
