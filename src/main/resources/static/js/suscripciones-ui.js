@@ -301,7 +301,8 @@ document.addEventListener("DOMContentLoaded", () => {
             const data = await apiFetch(`${API_BASE}/cliente/${encodeURIComponent(identificador)}`);
             detalleClienteCache = data;
             aplicarDetalleClienteEnVista(data);
-            renderizarPlanesCliente(planesCache);
+            renderizarNegociosCliente(comercios, sub);
+            renderizarHistorialCliente(sub, comercios);
         } catch (err) {
             console.warn("No se pudo cargar el detalle del cliente:", err.message);
         }
@@ -481,16 +482,35 @@ document.addEventListener("DOMContentLoaded", () => {
             .join("");
     }
 
-    function renderizarHistorialCliente(sub) {
+    function renderizarHistorialCliente(sub, comercios = []) {
         const historialEl = document.getElementById("cliente-historial-pagos");
-        const pagos = sub && Array.isArray(sub.historialPagos) ? sub.historialPagos : [];
-        if (!historialEl || pagos.length === 0) return;
+        if (!historialEl) return;
+
+        let pagos = sub && Array.isArray(sub.historialPagos) ? [...sub.historialPagos] : [];
+
+        // Respaldo: si aún no vienen desglosados desde el servidor, generar 1 registro por cada negocio
+        if (pagos.length === 0 && Array.isArray(comercios) && comercios.length > 0) {
+            pagos = comercios.map((c, idx) => ({
+                negocioNombre: c.nombre || `Comercio #${idx + 1}`,
+                fecha: c.fechaCobroTexto || sub?.fechaInicioTexto || sub?.fechaVencimientoTexto || "-",
+                planNombre: c.planNombre || sub?.nombrePlan || sub?.planId || "Plan Comercio",
+                metodoPago: sub?.metodoPago || "Asignación de plan",
+                referencia: c.id ? `NEG-${c.id.slice(0, 6).toUpperCase()}` : "-",
+                monto: Number(c.precioPlan ?? sub?.precio ?? 0),
+                estado: c.activo === true ? "Aprobado" : "Pendiente"
+            }));
+        }
+
+        if (pagos.length === 0) return;
+
+        const totalCobrado = pagos.reduce((acc, item) => acc + (Number(item.monto) || 0), 0);
 
         historialEl.className = "";
         historialEl.innerHTML = `
             <table class="clean-table">
                 <thead>
                     <tr>
+                        <th>Negocio</th>
                         <th>Fecha</th>
                         <th>Plan</th>
                         <th>Método</th>
@@ -501,24 +521,39 @@ document.addEventListener("DOMContentLoaded", () => {
                 </thead>
                 <tbody>
                     ${pagos
-            .map(
-                (p) => `
-                        <tr>
-                            <td>${escapeHtml(p.fecha || "-")}</td>
-                            <td>${escapeHtml(p.planNombre || "-")}</td>
-                            <td>${escapeHtml(p.metodoPago || "-")}</td>
-                            <td>${escapeHtml(p.referencia || "-")}</td>
-                            <td><strong>$${Number(p.monto || 0).toFixed(2)}</strong></td>
-                            <td><span class="status-badge status-activa">${escapeHtml(p.estado || "Aprobado")}</span></td>
-                        </tr>
-                    `
-            )
+            .map((p) => {
+                const esPendiente = String(p.estado || "").toLowerCase().includes("pendiente");
+                return `
+                                <tr>
+                                    <td><strong>${escapeHtml(p.negocioNombre || p.nombreNegocio || "Comercio asociado")}</strong></td>
+                                    <td>${escapeHtml(p.fecha || "-")}</td>
+                                    <td>${escapeHtml(p.planNombre || "-")}</td>
+                                    <td>${escapeHtml(p.metodoPago || "-")}</td>
+                                    <td>${escapeHtml(p.referencia || "-")}</td>
+                                    <td><strong>$${Number(p.monto || 0).toFixed(2)}</strong></td>
+                                    <td>
+                                        <span class="status-badge ${esPendiente ? "status-pendiente" : "status-activa"}">
+                                            ${escapeHtml(p.estado || "Aprobado")}
+                                        </span>
+                                    </td>
+                                </tr>
+                            `;
+            })
             .join("")}
                 </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="5" style="text-align: right; color: var(--text-muted); font-weight: 600;">
+                            Total registrado (${pagos.length} ${pagos.length === 1 ? "negocio" : "negocios"}):
+                        </td>
+                        <td colspan="2">
+                            <strong style="font-size: 0.98rem; color: var(--text-main);">$${totalCobrado.toFixed(2)} USD</strong>
+                        </td>
+                    </tr>
+                </tfoot>
             </table>
         `;
     }
-
     function renderizarPlanesCliente(planes) {
         if (!contenedorPlanesGrid || !Array.isArray(planes) || planes.length === 0) return;
         const subActual = detalleClienteCache?.suscripcion || null;
