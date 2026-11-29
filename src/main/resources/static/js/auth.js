@@ -33,14 +33,21 @@ const regTelefono = document.getElementById("regTelefono");
 const regPassword = document.getElementById("regPassword");
 const regPasswordConfirm = document.getElementById("regPasswordConfirm");
 
+const CLAVES_SESION = ["token", "userTipo", "userName", "userCorreo", "userTelefono"];
+
+function limpiarSesionLocal() {
+    CLAVES_SESION.forEach((clave) => localStorage.removeItem(clave));
+}
+
 // ==========================================================
-// 1. CONTROLADOR DE LOGIN
+// 1. CONTROLADOR DE LOGIN (ADMIN Y CLIENTE)
 // ==========================================================
 if (loginForm) {
     loginForm.addEventListener("submit", async function (event) {
         event.preventDefault();
 
         const submitBtn = document.getElementById("btnLoginSubmit") || loginForm.querySelector('button[type="submit"]');
+        const textoOriginalBtn = submitBtn ? submitBtn.textContent : "Ingresar al Panel";
         const email = emailInput ? emailInput.value.trim() : "";
         const password = passwordInput ? passwordInput.value : "";
 
@@ -57,11 +64,7 @@ if (loginForm) {
         ocultarError();
 
         try {
-            localStorage.removeItem("token");
-            localStorage.removeItem("userTipo");
-            localStorage.removeItem("userName");
-            localStorage.removeItem("userCorreo");
-            localStorage.removeItem("userTelefono");
+            limpiarSesionLocal();
 
             const userCredential = await signInWithEmailAndPassword(auth, email, password);
             const firebaseIdToken = await userCredential.user.getIdToken();
@@ -100,7 +103,21 @@ if (loginForm) {
                 throw new Error("El servidor devolvió una respuesta incompleta.");
             }
 
-            const rol = data.tipo.toLowerCase();
+            const rol = data.tipo.trim().toLowerCase();
+
+            if (rol === "viajero") {
+                try {
+                    await signOut(auth);
+                } catch (signOutError) {
+                    console.error("Error cerrando sesión en Firebase:", signOutError);
+                }
+
+                mostrarError(
+                    "El acceso web está reservado para cuentas ADMIN y CLIENTE. Las cuentas VIAJERO usan la app móvil.",
+                    true
+                );
+                return;
+            }
 
             localStorage.setItem("token", data.token);
             localStorage.setItem("userTipo", rol);
@@ -114,7 +131,7 @@ if (loginForm) {
         } catch (error) {
             console.error("🔴 [TurisMap] Error durante el login:", error);
 
-            localStorage.clear();
+            limpiarSesionLocal();
 
             try {
                 await signOut(auth);
@@ -127,7 +144,7 @@ if (loginForm) {
         } finally {
             if (submitBtn) {
                 submitBtn.disabled = false;
-                submitBtn.textContent = "Ingresar a TurisMap";
+                submitBtn.textContent = textoOriginalBtn;
             }
         }
     });
@@ -141,12 +158,18 @@ if (registerForm) {
         event.preventDefault();
 
         const submitBtn = document.getElementById("btnRegisterSubmit") || registerForm.querySelector('button[type="submit"]');
+        const textoOriginalBtn = submitBtn ? submitBtn.textContent : "Crear Cuenta";
         const nombre = regNombre.value.trim();
         const email = regEmail.value.trim();
         const telefono = regTelefono.value.trim();
         const password = regPassword.value;
         const confirmPassword = regPasswordConfirm.value;
         ocultarError();
+
+        if (!nombre || !email || !telefono) {
+            mostrarError("Completa todos los campos obligatorios.");
+            return;
+        }
 
         if (password !== confirmPassword) {
             mostrarError("Las contraseñas no coinciden.");
@@ -187,16 +210,12 @@ if (registerForm) {
             }
 
             await signOut(auth);
-            localStorage.removeItem("token");
-            localStorage.removeItem("userTipo");
-            localStorage.removeItem("userName");
-            localStorage.removeItem("userCorreo");
-            localStorage.removeItem("userTelefono");
+            limpiarSesionLocal();
             emailInput.value = email;
             regPassword.value = "";
             regPasswordConfirm.value = "";
-            cambiarPestaña('login');
-            alert("Cuenta creada. Para solicitar el registro de tu comercio, inicia sesión desde la aplicación móvil TurisMap.");
+            cambiarPestaña("login");
+            alert("Cuenta creada. Inicia sesión para continuar.");
 
         } catch (error) {
             console.error("🔴 [TurisMap] Error en registro:", error);
@@ -211,7 +230,7 @@ if (registerForm) {
         } finally {
             if (submitBtn) {
                 submitBtn.disabled = false;
-                submitBtn.textContent = "Crear Cuenta";
+                submitBtn.textContent = textoOriginalBtn;
             }
         }
     });
@@ -220,18 +239,32 @@ if (registerForm) {
 // ==========================================================
 // UTILIDADES DE INTERFAZ Y ERRORES
 // ==========================================================
-function mostrarError(mensaje) {
-    if (errorMsg) {
-        errorMsg.textContent = `❌ ${mensaje}`;
-        errorMsg.style.display = "block";
-    } else {
+function mostrarError(mensaje, incluirEnlaceApp = false) {
+    if (!errorMsg) {
         alert(mensaje);
+        return;
     }
+
+    errorMsg.replaceChildren(document.createTextNode(`❌ ${mensaje}`));
+
+    if (incluirEnlaceApp) {
+        const espacio = document.createTextNode(" ");
+        const enlace = document.createElement("a");
+        enlace.href = "/google-play";
+        enlace.textContent = "Ir a descarga de la app →";
+        enlace.style.color = "#00D166";
+        enlace.style.fontWeight = "800";
+        enlace.style.textDecoration = "underline";
+        enlace.style.marginLeft = "4px";
+        errorMsg.append(espacio, enlace);
+    }
+
+    errorMsg.style.display = "block";
 }
 
 function ocultarError() {
     if (errorMsg) {
-        errorMsg.textContent = "";
+        errorMsg.replaceChildren();
         errorMsg.style.display = "none";
     }
 }
@@ -260,22 +293,22 @@ function obtenerMensajeError(error) {
 }
 
 window.cambiarPestaña = function(pestaña) {
-    const fLogin = document.getElementById('loginForm');
-    const fRegister = document.getElementById('registerForm');
-    const tabLogin = document.getElementById('tab-login');
-    const tabRegister = document.getElementById('tab-register');
+    const fLogin = document.getElementById("loginForm");
+    const fRegister = document.getElementById("registerForm");
+    const tabLogin = document.getElementById("tab-login");
+    const tabRegister = document.getElementById("tab-register");
 
     ocultarError();
 
-    if (pestaña === 'register') {
+    if (pestaña === "register") {
         fLogin.style.display = "none";
         fRegister.style.display = "flex";
-        tabLogin.classList.remove('active');
-        tabRegister.classList.add('active');
+        tabLogin.classList.remove("active");
+        tabRegister.classList.add("active");
     } else {
         fRegister.style.display = "none";
         fLogin.style.display = "flex";
-        tabRegister.classList.remove('active');
-        tabLogin.classList.add('active');
+        tabRegister.classList.remove("active");
+        tabLogin.classList.add("active");
     }
 };

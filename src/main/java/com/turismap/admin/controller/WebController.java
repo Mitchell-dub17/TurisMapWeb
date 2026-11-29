@@ -85,21 +85,13 @@ public class WebController {
         return "admin/sectores-nuevo";
     }
 
-    // =========================================================================
-    // PORTAL DE CLIENTES
-    // =========================================================================
-    @GetMapping("/portal-cliente")
-    public String portalCliente() {
-        return "portal-cliente";
-    }
-
-    @GetMapping("/portal-cliente/dashboard")
-    public String verDashboardCliente() {
-        return "dashboard-cliente";
-    }
 
     @GetMapping("/google-play")
     public String verFichaGooglePlay() {
         return "google-play";
+    }
+    @GetMapping("/portal-cliente")
+    public String vistaPortalCliente() {
+        return "portal-cliente"; // Cambia esto si tu archivo HTML en templates/ tiene otro nombre
     }
 }
