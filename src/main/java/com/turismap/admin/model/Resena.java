@@ -37,4 +37,5 @@ public class Resena {
 
     private Timestamp creadoEn;
     private Timestamp actualizadoEn;
+    private String usuarioNombre;
 }

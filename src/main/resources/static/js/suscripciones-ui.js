@@ -68,7 +68,6 @@ document.addEventListener("DOMContentLoaded", () => {
         const nombre = String(claims.nombre || claims.name || nombreStorage || "Socio TurisMap").trim();
         const rol = String(claims.rol || claims.role || rolStorage || "").trim();
 
-        // Identificador principal para consultar el backend (UID o correo)
         const identificador = uid || correo;
         if (!identificador) return null;
 
@@ -106,6 +105,55 @@ document.addEventListener("DOMContentLoaded", () => {
             default:
                 return { clase: "status-vencida", texto: "Vencida" };
         }
+    }
+
+    function obtenerEstadoBloqueoPlan(sub) {
+        if (!sub) {
+            return {
+                bloqueado: false,
+                tipo: "sin_plan",
+                motivo: "",
+                textoBotonActual: "Renovar este plan",
+                textoBotonOtro: "Seleccionar plan"
+            };
+        }
+
+        const estado = String(sub.estadoVisual || sub.estado || "").toUpperCase();
+        const tieneDias = sub.diasRestantes !== null && sub.diasRestantes !== undefined;
+        const diasRestantes = tieneDias ? Number(sub.diasRestantes) : 0;
+        const vencimiento = sub.fechaVencimientoTexto || "la fecha de vencimiento";
+
+        if (estado === "PENDIENTE_PAGO") {
+            return {
+                bloqueado: true,
+                tipo: "pendiente",
+                motivo: "Ya tienes una solicitud de suscripción pendiente de validación por el administrador.",
+                textoBotonActual: "Solicitud en revisión",
+                textoBotonOtro: "Solicitud en revisión"
+            };
+        }
+
+        const estaVencida = estado === "VENCIDA" || (tieneDias && diasRestantes <= 0);
+        if (!estaVencida && (estado === "ACTIVA" || estado === "POR_VENCER" || diasRestantes > 0)) {
+            const detalleDias = diasRestantes > 0
+                ? ` (${diasRestantes} ${diasRestantes === 1 ? "día restante" : "días restantes"})`
+                : "";
+            return {
+                bloqueado: true,
+                tipo: "vigente",
+                motivo: `Tu plan actual (${sub.nombrePlan || sub.planId}) está vigente hasta el ${vencimiento}${detalleDias}. Podrás renovarlo o cambiar de plan una vez que finalice su vigencia.`,
+                textoBotonActual: diasRestantes > 0 ? `Vigente (${diasRestantes}d restantes)` : "Plan vigente",
+                textoBotonOtro: "Disponible al vencer tu plan"
+            };
+        }
+
+        return {
+            bloqueado: false,
+            tipo: "vencida",
+            motivo: "Tu suscripción ha vencido. Ya puedes renovar tu plan actual o elegir uno nuevo.",
+            textoBotonActual: "Renovar este plan",
+            textoBotonOtro: "Seleccionar plan"
+        };
     }
 
     // =========================================================================
@@ -172,6 +220,13 @@ document.addEventListener("DOMContentLoaded", () => {
             const usuario = obtenerUsuarioSesion();
             if (!usuario || !usuario.identificador) {
                 alert("Debes iniciar sesión para solicitar un plan.");
+                return;
+            }
+
+            const bloqueo = obtenerEstadoBloqueoPlan(detalleClienteCache?.suscripcion);
+            if (bloqueo.bloqueado) {
+                alert(bloqueo.motivo);
+                modalSolicitud?.classList.remove("open");
                 return;
             }
 
@@ -263,6 +318,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (sub && boxPlanActivo && boxSinPlan) {
             const badge = mapearBadgeEstado(sub.estadoVisual || sub.estado);
+            const bloqueo = obtenerEstadoBloqueoPlan(sub);
             const porcentajeUso = limiteNegocios > 0 ? Math.min(100, Math.round((comercios.length / limiteNegocios) * 100)) : 0;
             const claseBarra = comercios.length > limiteNegocios ? "exceeded" : (comercios.length === limiteNegocios ? "full" : "");
             const esPendiente = (sub.estado || "").toUpperCase() === "PENDIENTE_PAGO";
@@ -317,7 +373,7 @@ document.addEventListener("DOMContentLoaded", () => {
                             <span>${Math.max(0, limiteNegocios - comercios.length)} disponibles</span>
                         </div>
                         <button type="button" class="btn btn-outline btn-sm" id="btn-cambiar-plan-cliente" style="margin-top: 6px;">
-                            ${comercios.length >= limiteNegocios ? "Ampliar capacidad del plan" : "Cambiar o renovar plan"}
+                            ${bloqueo.bloqueado ? "Ver planes disponibles" : (comercios.length >= limiteNegocios ? "Ampliar capacidad del plan" : "Cambiar o renovar plan")}
                         </button>
                     </div>
                 </div>
@@ -329,7 +385,6 @@ document.addEventListener("DOMContentLoaded", () => {
             document.getElementById("desc-sin-plan").textContent = "Selecciona un plan para activar la visibilidad de tus negocios en la aplicación móvil de TurisMap.";
         }
 
-        // Actualizar botón de acción superior de negocios según límite del plan
         const btnRegNegocio = document.getElementById("btn-registrar-negocio-plan");
         if (btnRegNegocio && sub && comercios.length >= limiteNegocios) {
             btnRegNegocio.textContent = "Ampliar plan (+ negocios)";
@@ -352,7 +407,6 @@ document.addEventListener("DOMContentLoaded", () => {
         if (totalNegociosEl) totalNegociosEl.textContent = comercios.length;
         if (!listaNegociosEl) return;
 
-        // Mostrar buscador automáticamente cuando hay 2 o más negocios
         if (inputFiltro) {
             inputFiltro.style.display = comercios.length >= 2 ? "inline-block" : "none";
         }
@@ -467,7 +521,26 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function renderizarPlanesCliente(planes) {
         if (!contenedorPlanesGrid || !Array.isArray(planes) || planes.length === 0) return;
-        const planActualId = detalleClienteCache?.suscripcion?.planId || "";
+        const subActual = detalleClienteCache?.suscripcion || null;
+        const planActualId = subActual?.planId || "";
+        const bloqueo = obtenerEstadoBloqueoPlan(subActual);
+
+        // Aviso informativo sobre vigencia antes de la cuadrícula de planes
+        let avisoVigencia = document.getElementById("aviso-vigencia-planes");
+        if (!avisoVigencia) {
+            avisoVigencia = document.createElement("div");
+            avisoVigencia.id = "aviso-vigencia-planes";
+            contenedorPlanesGrid.parentNode.insertBefore(avisoVigencia, contenedorPlanesGrid);
+        }
+
+        if (bloqueo.bloqueado) {
+            avisoVigencia.style.cssText =
+                "margin-bottom: 16px; padding: 12px 16px; border-radius: 10px; background: #eef2ff; border: 1px solid #c7d2fe; color: #3730a3; font-size: 0.86rem; font-weight: 500;";
+            avisoVigencia.textContent = bloqueo.motivo;
+        } else {
+            avisoVigencia.style.cssText = "display: none;";
+            avisoVigencia.textContent = "";
+        }
 
         contenedorPlanesGrid.innerHTML = planes
             .filter((p) => p.activo !== false)
@@ -482,6 +555,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 const badgePanel = plan.accesoPanel
                     ? `<li style="color: var(--indigo); font-weight: 600;">Incluye acceso al Panel Web de Socios</li>`
                     : `<li style="color: var(--text-muted);">Presencia en app móvil TurisMap</li>`;
+
+                const textoBoton = esPlanActual ? bloqueo.textoBotonActual : bloqueo.textoBotonOtro;
+                const estiloBloqueado = bloqueo.bloqueado
+                    ? "opacity: 0.6; cursor: not-allowed;"
+                    : "";
 
                 return `
                     <div class="plan-box ${esDestacado ? "featured" : ""}" data-plan-id="${escapeHtml(plan.id)}">
@@ -498,11 +576,14 @@ document.addEventListener("DOMContentLoaded", () => {
                             </ul>
                         </div>
                         <button type="button" class="btn ${esPlanActual ? "btn-soft" : (esDestacado ? "btn-primary" : "btn-outline")} btn-abrir-solicitud"
+                            ${bloqueo.bloqueado ? "disabled" : ""}
+                            style="${estiloBloqueado}"
+                            title="${escapeHtml(bloqueo.bloqueado ? bloqueo.motivo : textoBoton)}"
                             data-id="${escapeHtml(plan.id)}"
                             data-nombre="${escapeHtml(plan.nombre)}"
                             data-precio-num="${precioFinal}"
                             data-precio="$${precioFinal} ${escapeHtml(plan.moneda || "USD")} / mes ${esCicloAnual ? "(facturación anual)" : ""}">
-                            ${esPlanActual ? "Renovar este plan" : "Seleccionar plan"}
+                            ${escapeHtml(textoBoton)}
                         </button>
                     </div>
                 `;
@@ -511,6 +592,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
         contenedorPlanesGrid.querySelectorAll(".btn-abrir-solicitud").forEach((btn) => {
             btn.addEventListener("click", () => {
+                if (bloqueo.bloqueado) {
+                    alert(bloqueo.motivo);
+                    return;
+                }
                 planSeleccionadoId = btn.dataset.id;
                 planSeleccionadoPrecio = Number(btn.dataset.precioNum || 0);
                 document.getElementById("modal-plan-titulo").textContent = btn.dataset.nombre;

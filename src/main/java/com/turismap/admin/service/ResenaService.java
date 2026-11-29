@@ -2,6 +2,8 @@ package com.turismap.admin.service;
 
 import com.google.cloud.Timestamp;
 import com.google.cloud.firestore.Firestore;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.UserRecord;
 import com.google.firebase.cloud.FirestoreClient;
 import com.turismap.admin.model.Resena;
 import com.turismap.admin.repository.FirestoreRepository;
@@ -9,9 +11,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -24,6 +29,7 @@ public class ResenaService {
     private final FirestoreRepository firestoreRepository;
     private static final String COLLECTION = "resenas";
     private static final String COMERCIOS_COLLECTION = "comercios";
+    private static final String USUARIOS_COLLECTION = "usuarios";
 
     public CompletableFuture<Resena> crearResena(Resena resena) {
         String resenaId = resena.getId() != null && !resena.getId().isBlank()
@@ -186,22 +192,81 @@ public class ResenaService {
                         .whereEqualTo("destinoId", destinoId)
                         .get().get();
 
+                Map<String, String> nombresCache = new HashMap<>();
+
                 return querySnapshot.getDocuments().stream().map(doc -> {
                     Resena r = doc.toObject(Resena.class);
                     if (r != null) {
                         r.setId(doc.getId());
+                        if (r.getUsuarioNombre() == null || r.getUsuarioNombre().isBlank()) {
+                            r.setUsuarioNombre(resolverNombreUsuario(firestore, r.getUsuarioUid(), nombresCache));
+                        }
                     }
                     return r;
-                }).filter(java.util.Objects::nonNull).toList();
+                }).filter(Objects::nonNull).toList();
             } catch (Exception e) {
+                if (e instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
                 log.error("Error al obtener reseñas por destino: {} / {}", tipoDestino, destinoId, e);
-                throw new java.util.concurrent.CompletionException(e);
+                throw new CompletionException(e);
             }
         });
     }
 
     public CompletableFuture<List<Resena>> obtenerResenasPorUsuario(String usuarioUid) {
         return firestoreRepository.findByField(COLLECTION, "usuarioUid", usuarioUid, Resena.class);
+    }
+
+    private String resolverNombreUsuario(Firestore firestore, String usuarioUid, Map<String, String> cache) {
+        if (usuarioUid == null || usuarioUid.isBlank()) {
+            return "Visitante";
+        }
+        String uid = usuarioUid.trim();
+        if (cache.containsKey(uid)) {
+            return cache.get(uid);
+        }
+
+        String nombreResuelto = null;
+        try {
+            var userDoc = firestore.collection(USUARIOS_COLLECTION).document(uid).get().get();
+            if (userDoc.exists()) {
+                nombreResuelto = primerTextoNoVacio(
+                        userDoc.getString("nombre"),
+                        userDoc.getString("nombreCompleto"),
+                        userDoc.getString("displayName"),
+                        userDoc.getString("name")
+                );
+            }
+        } catch (Exception e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            log.warn("No se pudo obtener el nombre en Firestore para el usuario {}", uid);
+        }
+
+        if (nombreResuelto == null) {
+            try {
+                UserRecord record = FirebaseAuth.getInstance().getUser(uid);
+                nombreResuelto = primerTextoNoVacio(record.getDisplayName());
+            } catch (Exception e) {
+                log.warn("No se pudo obtener el nombre en FirebaseAuth para el usuario {}", uid);
+            }
+        }
+
+        String resultado = (nombreResuelto != null) ? nombreResuelto : "Visitante";
+        cache.put(uid, resultado);
+        return resultado;
+    }
+
+    private String primerTextoNoVacio(String... valores) {
+        if (valores == null) return null;
+        for (String valor : valores) {
+            if (valor != null && !valor.isBlank()) {
+                return valor.trim();
+            }
+        }
+        return null;
     }
 
     private String generateResenaId(String tipoDestino, String destinoId, String usuarioUid) {

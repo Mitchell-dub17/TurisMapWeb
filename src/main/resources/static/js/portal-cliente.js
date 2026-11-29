@@ -775,15 +775,23 @@ function renderizarResenas() {
     }
 
     resenas.forEach(resena => {
-        const resenaId = resena.id || `comercio_${portalCliente.comercioActual?.id}_${resena.usuarioUid}`;
         const tarjeta = document.createElement('article');
         tarjeta.className = 'review-card';
-        tarjeta.dataset.resenaId = resenaId;
 
         const encabezado = document.createElement('div');
         encabezado.className = 'review-card-header';
+
+        const nombreVisitante = String(
+            resena.usuarioNombre ||
+            resena.nombreUsuario ||
+            resena.autorNombre ||
+            resena.nombre ||
+            resena.userName ||
+            ''
+        ).trim();
+
         const usuario = document.createElement('strong');
-        usuario.textContent = resena.usuarioUid ? `Visitante ${resena.usuarioUid.slice(0, 8)}` : 'Visitante';
+        usuario.textContent = nombreVisitante || 'Visitante';
 
         const calificacion = document.createElement('span');
         const valor = Math.max(0, Math.min(5, Math.round(Number(resena.calificacion) || 0)));
@@ -798,121 +806,9 @@ function renderizarResenas() {
         fecha.textContent = formatearFecha(resena.creadoEn);
 
         tarjeta.append(encabezado, comentario, fecha);
-
-        if (resena.respuesta) {
-            const respuestaBox = document.createElement('div');
-            respuestaBox.className = 'propietario-respuesta-box';
-            const tituloResp = document.createElement('strong');
-            tituloResp.textContent = 'Tu respuesta pública como propietario:';
-            const textoResp = document.createElement('p');
-            textoResp.textContent = resena.respuesta;
-            respuestaBox.append(tituloResp, textoResp);
-            tarjeta.appendChild(respuestaBox);
-        }
-
-        const acciones = document.createElement('div');
-        acciones.className = 'review-actions';
-
-        const btnResponder = document.createElement('button');
-        btnResponder.type = 'button';
-        btnResponder.className = 'btn-action-reply';
-        btnResponder.textContent = resena.respuesta ? 'Editar respuesta' : 'Contestar reseña';
-
-        const btnEliminar = document.createElement('button');
-        btnEliminar.type = 'button';
-        btnEliminar.className = 'btn-action-delete';
-        btnEliminar.textContent = 'Eliminar';
-
-        acciones.append(btnResponder, btnEliminar);
-        tarjeta.appendChild(acciones);
-
-        const editorRespuesta = document.createElement('div');
-        editorRespuesta.className = 'reply-editor';
-        editorRespuesta.hidden = true;
-
-        const areaTexto = document.createElement('textarea');
-        areaTexto.rows = 2;
-        areaTexto.placeholder = 'Escribe tu respuesta pública para que los visitantes la vean en la app...';
-        areaTexto.value = resena.respuesta || '';
-
-        const botonesEditor = document.createElement('div');
-        botonesEditor.className = 'reply-editor-buttons';
-
-        const btnGuardarResp = document.createElement('button');
-        btnGuardarResp.type = 'button';
-        btnGuardarResp.className = 'btn-primary';
-        btnGuardarResp.style.padding = '0.45rem 1rem';
-        btnGuardarResp.textContent = 'Publicar respuesta';
-
-        const btnCancelarResp = document.createElement('button');
-        btnCancelarResp.type = 'button';
-        btnCancelarResp.className = 'btn-secondary';
-        btnCancelarResp.style.padding = '0.45rem 1rem';
-        btnCancelarResp.textContent = 'Cancelar';
-
-        botonesEditor.append(btnGuardarResp, btnCancelarResp);
-        editorRespuesta.append(areaTexto, botonesEditor);
-        tarjeta.appendChild(editorRespuesta);
-
-        btnResponder.addEventListener('click', () => {
-            editorRespuesta.hidden = !editorRespuesta.hidden;
-            if (!editorRespuesta.hidden) areaTexto.focus();
-        });
-
-        btnCancelarResp.addEventListener('click', () => {
-            editorRespuesta.hidden = true;
-        });
-
-        btnGuardarResp.addEventListener('click', async () => {
-            const texto = areaTexto.value.trim();
-            if (!texto) {
-                mostrarNotificacion('Por favor redacta una respuesta antes de publicar.', 'advertencia');
-                return;
-            }
-            btnGuardarResp.disabled = true;
-            btnGuardarResp.textContent = 'Publicando…';
-            try {
-                await fetchClienteAutenticado(`/api/resenas/${encodeURIComponent(resenaId)}/respuesta`, {
-                    method: 'PUT',
-                    body: JSON.stringify({ respuesta: texto })
-                });
-                resena.respuesta = texto;
-                renderizarResenas();
-                mostrarNotificacion('¡Respuesta publicada para los visitantes en la app móvil!', 'exito');
-            } catch (err) {
-                if (!err?.notificado) {
-                    mostrarNotificacion(err.message || 'No se pudo guardar la respuesta.', 'error');
-                }
-            } finally {
-                btnGuardarResp.disabled = false;
-                btnGuardarResp.textContent = 'Publicar respuesta';
-            }
-        });
-
-        btnEliminar.addEventListener('click', async () => {
-            if (!window.confirm('¿Seguro que deseas eliminar esta reseña? Ya no aparecerá en la aplicación móvil.')) {
-                return;
-            }
-            btnEliminar.disabled = true;
-            try {
-                await fetchClienteAutenticado(`/api/resenas/${encodeURIComponent(resenaId)}`, {
-                    method: 'DELETE'
-                });
-                portalCliente.resenas = portalCliente.resenas.filter(r => (r.id || `comercio_${portalCliente.comercioActual?.id}_${r.usuarioUid}`) !== resenaId);
-                renderizarResenas();
-                mostrarNotificacion('Reseña eliminada con éxito de la base de datos.', 'info');
-            } catch (err) {
-                if (!err?.notificado) {
-                    mostrarNotificacion(err.message || 'No fue posible eliminar la reseña.', 'error');
-                }
-                btnEliminar.disabled = false;
-            }
-        });
-
         lista.appendChild(tarjeta);
     });
 }
-
 function inicializarPestanas() {
     document.querySelectorAll('.business-tab').forEach(boton => {
         boton.addEventListener('click', () => seleccionarPestana(boton.dataset.tab));

@@ -1,6 +1,7 @@
 package com.turismap.admin.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.google.cloud.firestore.annotation.IgnoreExtraProperties;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -10,6 +11,7 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@IgnoreExtraProperties
 public class UsuarioFirestore {
 
     private String id;
