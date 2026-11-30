@@ -101,7 +101,7 @@
         .gp-meta-notes { display: flex; flex-wrap: wrap; gap: 20px; font-size: 13px; color: var(--gp-muted); }
         .gp-meta-note { display: inline-flex; align-items: center; gap: 8px; }
 
-        /* TARJETA QR CENTRAL */
+        /* TARJETA QR CENTRAL (CLICABLE PARA AMPLIAR) */
         .gp-qr-card {
             width: 188px;
             padding: 16px 14px 14px;
@@ -114,11 +114,13 @@
             align-items: center;
             text-align: center;
             flex-shrink: 0;
-            transition: transform 0.18s ease, box-shadow 0.18s ease;
+            cursor: pointer;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
         }
         .gp-qr-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 22px rgba(32, 33, 36, 0.12);
+            transform: translateY(-3px);
+            border-color: var(--gp-green);
+            box-shadow: 0 10px 24px rgba(1, 135, 95, 0.16);
         }
         .gp-qr-box {
             width: 136px;
@@ -148,7 +150,7 @@
             font-size: 11px;
             color: var(--gp-green);
             font-weight: 500;
-            margin-top: 2px;
+            margin-top: 3px;
         }
 
         /* LOGO DE APP */
@@ -187,19 +189,60 @@
         .gp-section { margin-bottom: 34px; }
         .gp-section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
         .gp-section-title { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 19px; font-weight: 600; }
-        .gp-about-text { font-size: 14px; color: var(--gp-muted); line-height: 1.65; margin-bottom: 16px; }
-        .gp-meta-grid { display: flex; gap: 32px; margin-bottom: 16px; font-size: 13px; }
+        .gp-about-text { font-size: 14px; color: var(--gp-muted); line-height: 1.65; margin-bottom: 14px; }
+        .gp-about-text strong { color: var(--gp-text); font-weight: 500; }
+        .gp-meta-grid { display: flex; gap: 32px; margin: 18px 0 16px; font-size: 13px; }
         .gp-meta-grid strong { display: block; font-weight: 500; color: var(--gp-text); }
         .gp-meta-grid span { color: var(--gp-muted); }
         .gp-chips-row { display: flex; flex-wrap: wrap; gap: 10px; }
         .gp-chip { border: 1px solid var(--gp-border); border-radius: 999px; padding: 6px 14px; font-size: 13px; color: var(--gp-muted); }
 
+        .gp-safety-intro { font-size: 14px; color: var(--gp-muted); line-height: 1.6; margin-bottom: 12px; }
         .gp-safety-box {
             border: 1px solid var(--gp-border); border-radius: 12px; padding: 18px 20px;
             display: flex; flex-direction: column; gap: 14px; margin-top: 12px;
         }
         .gp-safety-row { display: flex; align-items: flex-start; gap: 14px; font-size: 14px; color: var(--gp-muted); }
         .gp-safety-row strong { display: block; color: var(--gp-text); font-weight: 500; }
+        .gp-safety-extra {
+            border-top: 1px solid #f1f3f4;
+            padding-top: 12px;
+            font-size: 13.5px;
+            color: var(--gp-muted);
+        }
+        .gp-safety-extra ul { padding-left: 18px; margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+        .gp-safety-extra strong { color: var(--gp-text); font-weight: 500; }
+        .gp-safety-toggle-btn {
+            align-self: flex-start;
+            background: transparent;
+            border: none;
+            color: var(--gp-green);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            padding: 4px 0;
+        }
+        .gp-safety-toggle-btn:hover { text-decoration: underline; }
+
+        /* NOVEDADES */
+        .gp-version-pill {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--gp-green);
+            background: var(--gp-green-light);
+            padding: 4px 12px;
+            border-radius: 999px;
+        }
+        .gp-whatsnew-lead { font-size: 14px; color: var(--gp-text); font-weight: 500; margin-bottom: 8px; }
+        .gp-whatsnew-list {
+            padding-left: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-size: 14px;
+            color: var(--gp-muted);
+            line-height: 1.6;
+        }
 
         /* CALIFICACIONES */
         .gp-ratings-box { display: grid; grid-template-columns: 125px 1fr; gap: 24px; align-items: center; margin-bottom: 20px; }
@@ -236,7 +279,7 @@
 
         /* MODALES Y TOAST */
         .gp-modal-backdrop {
-            position: fixed; inset: 0; background: rgba(32, 33, 36, 0.72);
+            position: fixed; inset: 0; background: rgba(32, 33, 36, 0.76);
             display: none; place-items: center; z-index: 200; padding: 20px;
         }
         .gp-modal-backdrop.open { display: grid; }
@@ -249,6 +292,63 @@
             max-height: 70vh; width: auto; max-width: 100%; border-radius: 12px;
             border: 1px solid var(--gp-border); margin-bottom: 12px;
         }
+
+        /* MODAL QR AMPLIADO */
+        .gp-modal-qr {
+            max-width: 420px;
+            text-align: center;
+            padding: 26px 24px 24px;
+        }
+        .gp-qr-large-stage {
+            width: 308px;
+            height: 308px;
+            margin: 14px auto 16px;
+            padding: 14px;
+            border-radius: 20px;
+            background: #ffffff;
+            border: 2px solid var(--gp-green);
+            box-shadow: 0 8px 24px rgba(1, 135, 95, 0.14);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .gp-qr-large-stage img,
+        .gp-qr-large-stage canvas {
+            width: 280px !important;
+            height: 280px !important;
+            display: block;
+        }
+        .gp-qr-url-pill {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: #f8f9fa;
+            border: 1px solid var(--gp-border);
+            border-radius: 10px;
+            padding: 8px 12px;
+            margin-bottom: 16px;
+            font-size: 12px;
+            color: var(--gp-muted);
+        }
+        .gp-qr-url-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .gp-btn-copy-qr {
+            background: var(--gp-green-light);
+            color: var(--gp-green);
+            border: none;
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .gp-btn-copy-qr:hover { background: #ceead6; }
+
         .gp-toast {
             position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
             background: #202124; color: #fff; padding: 12px 20px; border-radius: 8px;
@@ -263,7 +363,9 @@
         @media (max-width: 768px) {
             .gp-hero { flex-direction: column-reverse; align-items: flex-start; gap: 20px; }
             .gp-app-icon-card { width: 112px; height: 112px; border-radius: 24px; }
-            .gp-qr-card { display: none; }
+            .gp-qr-card { width: 100%; flex-direction: row; justify-content: flex-start; gap: 16px; text-align: left; }
+            .gp-qr-box { width: 88px; height: 88px; margin-bottom: 0; }
+            .gp-qr-box img, .gp-qr-box canvas { width: 76px !important; height: 76px !important; }
             .gp-body-grid { grid-template-columns: 1fr; }
             .gp-tabs { display: none; }
         }
@@ -300,7 +402,7 @@
         <div class="gp-hero-info">
             <h1 class="gp-app-title">TurisMap</h1>
             <a th:href="@{/}" class="gp-developer">TurisMap El Salvador · Ruta de las Flores</a>
-            <p class="gp-developer-sub">Turismo y guías locales · Sincronizado con Firebase</p>
+            <p class="gp-developer-sub">Sin anuncios · Turismo en El Salvador · Sincronizado con Firebase</p>
 
             <div class="gp-stats-row">
                 <div class="gp-stat-item">
@@ -319,21 +421,24 @@
 
             <div class="gp-actions-row">
                 <button type="button" class="gp-btn-install" onclick="document.getElementById('modal-instalar').classList.add('open')">Descargar</button>
+                <button type="button" class="gp-btn-link" onclick="abrirModalQr()">Ampliar QR</button>
                 <button type="button" class="gp-btn-link" onclick="compartirFicha()">Compartir</button>
                 <button type="button" class="gp-btn-link" onclick="alternarListaDeseos()"><span id="txt-wishlist">Añadir a la lista de deseos</span></button>
             </div>
 
             <div class="gp-meta-notes">
-                <span class="gp-meta-note">Esta aplicación está disponible para tus dispositivos Android</span>
+                <span class="gp-meta-note">Esta aplicación está disponible para tus dispositivos Android (Android 8.0 o superior)</span>
                 <span class="gp-meta-note">Puedes compartir este contenido con tu familia.</span>
             </div>
         </div>
 
-        <!-- TARJETA CON CÓDIGO QR PARA DESCARGA MÓVIL -->
-        <div class="gp-qr-card" title="Escanea este código con la cámara de tu teléfono Android">
+        <!-- TARJETA CON CÓDIGO QR PARA DESCARGA MÓVIL (CLIC PARA AMPLIAR) -->
+        <div class="gp-qr-card" onclick="abrirModalQr()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ') abrirModalQr()" title="Haz clic para hacer el código QR más grande">
             <div class="gp-qr-box" id="gp-qr-code"></div>
-            <span class="gp-qr-title">Escanea para descargar</span>
-            <span class="gp-qr-sub">Android 8.0+ · APK</span>
+            <div>
+                <span class="gp-qr-title" style="display:block;">Escanea para descargar</span>
+                <span class="gp-qr-sub" style="display:block;">Toca para ampliar QR</span>
+            </div>
         </div>
 
         <div class="gp-app-icon-card">
@@ -355,17 +460,23 @@
                     <span style="color:var(--gp-muted); font-size:20px;">→</span>
                 </div>
                 <p class="gp-about-text">
-                    <strong>TurisMap</strong> es tu guía turística móvil para recorrer la <strong>Ruta de las Flores en El Salvador</strong>. Explora miradores, cafés de altura, hoteles boutique, restaurantes y sectores públicos georreferenciados en Apaneca, Concepción de Ataco, Juayúa, Salcoatitán y Nahuizalco.
+                    <strong>TurisMap</strong> es tu compañero digital definitivo para descubrir la riqueza cultural, natural y gastronómica de <strong>El Salvador</strong>. Diseñada tanto para viajeros locales como para visitantes internacionales, reúne en una sola experiencia ágil y libre de anuncios todo lo necesario para planificar rutas inolvidables por el país.
+                </p>
+                <p class="gp-about-text">
+                    Explora los municipios salvadoreños y sus principales atractivos turísticos —desde playas de clase mundial y volcanes majestuosos hasta pueblos coloniales, lagos y sitios arqueológicos— mediante un <strong>mapa interactivo con pines categorizados y agrupación inteligente (clusters)</strong> que facilita ubicar puntos de interés cercanos en segundos.
+                </p>
+                <p class="gp-about-text">
+                    Impulsa el turismo comunitario consultando la <strong>guía de comercios locales</strong> (cafeterías de especialidad, restaurantes típicos, hospedajes, talleres artesanales y operadores turísticos), guarda tus destinos favoritos en tu <strong>perfil personalizado</strong> sincronizado en la nube y alterna al instante su <strong>interfaz bilingüe Español / Inglés</strong>.
                 </p>
                 <div class="gp-meta-grid">
-                    <div><strong>Actualizado el</strong><span>26 nov 2026</span></div>
-                    <div><strong>Versión</strong><span>1.1.0 (Android)</span></div>
+                    <div><strong>Actualizado el</strong><span>30 nov 2026</span></div>
+                    <div><strong>Versión</strong><span>1.0.0 (Android · 33.4 MB)</span></div>
                 </div>
                 <div class="gp-chips-row">
-                    <span class="gp-chip">#1 en Viajes y guías</span>
-                    <span class="gp-chip">Turismo El Salvador</span>
+                    <span class="gp-chip">Viajes y guías</span>
                     <span class="gp-chip">Mapas y navegación</span>
-                    <span class="gp-chip">Ruta de las Flores</span>
+                    <span class="gp-chip">Turismo local</span>
+                    <span class="gp-chip">Bilingüe ES/EN</span>
                 </div>
             </section>
 
@@ -375,17 +486,55 @@
                     <h2 class="gp-section-title">Seguridad de los datos</h2>
                     <span style="color:var(--gp-muted); font-size:20px;">→</span>
                 </div>
+                <p class="gp-safety-intro">
+                    La seguridad comienza con comprender cómo los desarrolladores recopilan y comparten tus datos. Las prácticas de privacidad y seguridad pueden variar según el uso, la región y la edad. El desarrollador proporcionó esta información y podría actualizarla con el tiempo.
+                </p>
                 <div class="gp-safety-box">
                     <div class="gp-safety-row">
-                        <div><strong>No se comparten datos con terceros</strong><span>Esta aplicación no comparte información personal con empresas externas.</span></div>
+                        <div>
+                            <strong>No se comparten datos con terceros</strong>
+                            <span>El desarrollador indica que esta app no vende ni transfiere tus datos personales a otras empresas u organizaciones externas.</span>
+                        </div>
                     </div>
                     <div class="gp-safety-row">
-                        <div><strong>Datos que puede recoger esta app</strong><span>Ubicación aproximada y precisa para calcular rutas GPS hacia destinos turísticos.</span></div>
+                        <div>
+                            <strong>Los datos se encriptan en tránsito (HTTPS)</strong>
+                            <span>Tu sesión, fotografías y preferencias viajan protegidas mediante conexiones cifradas TLS/HTTPS seguras.</span>
+                        </div>
                     </div>
                     <div class="gp-safety-row">
-                        <div><strong>Los datos se cifran en tránsito</strong><span>Toda la sincronización viaja protegida mediante HTTPS/TLS con Firebase.</span></div>
+                        <div>
+                            <strong>Puedes solicitar la eliminación de tu cuenta y datos en cualquier momento</strong>
+                            <span>Dispones de control directo desde tu perfil o correo de soporte para borrar permanentemente tu cuenta y actividad.</span>
+                        </div>
                     </div>
+
+                    <div class="gp-safety-extra" id="gp-safety-extra" style="display: none;">
+                        <p><strong>Permisos opcionales utilizados:</strong></p>
+                        <ul>
+                            <li><strong>Ubicación aproximada / precisa:</strong> Solo mientras usas el mapa interactivo para mostrar destinos cercanos en El Salvador.</li>
+                            <li><strong>Cámara / Galería:</strong> Únicamente cuando eliges subir una foto de perfil o reseña hacia el almacenamiento seguro en Cloudinary.</li>
+                        </ul>
+                    </div>
+
+                    <button type="button" class="gp-safety-toggle-btn" id="btn-toggle-safety" onclick="toggleDetallesSeguridad()">Ver detalles</button>
                 </div>
+            </section>
+
+            <!-- NOVEDADES -->
+            <section class="gp-section" id="novedades">
+                <div class="gp-section-header">
+                    <h2 class="gp-section-title">Novedades</h2>
+                    <span class="gp-version-pill">Versión 1.0.0</span>
+                </div>
+                <p class="gp-whatsnew-lead">Lanzamiento oficial de TurisMap para dispositivos Android:</p>
+                <ul class="gp-whatsnew-list">
+                    <li>Mapa interactivo de El Salvador con pines personalizados y agrupación dinámica por clusters.</li>
+                    <li>Guía integrada de comercios locales para descubrir gastronomía, hospedajes, cafés y artesanías.</li>
+                    <li>Inicio de sesión rápido y seguro con tu cuenta de Google.</li>
+                    <li>Almacenamiento y carga optimizada de fotos en la nube con Cloudinary.</li>
+                    <li>Soporte completo de interfaz bilingüe en Español e Inglés (ES/EN).</li>
+                </ul>
             </section>
 
             <!-- CALIFICACIONES -->
@@ -454,12 +603,34 @@
             <button type="button" onclick="document.getElementById('modal-instalar').classList.remove('open')" style="background:none; border:none; font-size:22px; cursor:pointer;">&times;</button>
         </div>
         <p style="font-size:14px; color:var(--gp-muted); margin-bottom:16px;">
-            Descarga el paquete oficial <strong>TurisMap-v1.1.0.apk</strong> para instalarlo en tu smartphone Android (8.0 o superior).
+            Descarga el paquete oficial <strong>turismap.apk</strong> (v1.0.0 · 33.4 MB) para instalarlo en tu smartphone Android (8.0 o superior).
         </p>
         <div style="display:flex; justify-content:flex-end; gap:10px;">
             <button type="button" onclick="document.getElementById('modal-instalar').classList.remove('open')" style="background:transparent; border:1px solid var(--gp-border); border-radius:8px; padding:9px 16px; cursor:pointer;">Cancelar</button>
             <button type="button" id="btn-confirmar-descarga" class="gp-btn-install" style="padding:9px 22px;">Instalar ahora</button>
         </div>
+    </div>
+</div>
+
+<!-- MODAL QR AMPLIADO PARA ESCANEAR FÁCIL -->
+<div class="gp-modal-backdrop" id="modal-qr" onclick="if(event.target===this) this.classList.remove('open')">
+    <div class="gp-modal gp-modal-qr">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <strong style="font-size:18px; font-family:'Plus Jakarta Sans',sans-serif;">Escanea para descargar</strong>
+            <button type="button" onclick="document.getElementById('modal-qr').classList.remove('open')" style="background:none; border:none; font-size:24px; line-height:1; cursor:pointer; color:var(--gp-muted);" aria-label="Cerrar código QR">&times;</button>
+        </div>
+        <p style="font-size:13px; color:var(--gp-muted);">
+            Apunta la cámara de tu teléfono Android al código para bajar <strong>turismap.apk</strong> (33.4 MB)
+        </p>
+
+        <div class="gp-qr-large-stage" id="gp-qr-code-large" role="img" aria-label="Código QR ampliado de TurisMap"></div>
+
+        <div class="gp-qr-url-pill">
+            <span class="gp-qr-url-text" id="gp-qr-url-display"></span>
+            <button type="button" class="gp-btn-copy-qr" onclick="copiarEnlaceApk()">Copiar link</button>
+        </div>
+
+        <button type="button" class="gp-btn-install" style="width:100%; padding:10px 24px;" onclick="document.getElementById('modal-qr').classList.remove('open')">Cerrar</button>
     </div>
 </div>
 
@@ -476,12 +647,12 @@
 
 <script>
     // =========================================================================
-    // CONFIGURACIÓN DE URLS (CLOUDINARY Y DESCARGA DE LA APP)
+    // CONFIGURACIÓN DE URLS (CLOUDINARY Y DESCARGA DE LA APP EN GITHUB RELEASE)
     // =========================================================================
     const URL_LOGO_CLOUDINARY = 'https://res.cloudinary.com/rxxolrbm/image/upload/v1795928713/logo.png';
 
-    // Cuando tengas el enlace directo del APK (en GitHub Releases, Drive o /apk/turismap.apk), pégalo aquí:
-    const URL_DESCARGA_APK = '';
+    // Enlace directo al asset turismap.apk publicado en GitHub Releases (v1.0.0)
+    const URL_DESCARGA_APK = 'https://github.com/Mitchell-dub17/TurisMapWeb/releases/download/v1.0.0/turismap.apk';
 
     const CAPTURAS_TURISMAP = [
         {
@@ -507,13 +678,22 @@
     ];
     // =========================================================================
 
+    function obtenerDestinoQr() {
+        return URL_DESCARGA_APK.trim()
+            ? new URL(URL_DESCARGA_APK.trim(), window.location.origin).href
+            : window.location.href;
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         const logoImg = document.getElementById('gp-logo-img');
         logoImg.src = URL_LOGO_CLOUDINARY;
 
-        // Generar QR dinámicamente (apunta al APK si existe, o a la ficha actual)
+        const destinoQr = obtenerDestinoQr();
+        const urlDisplay = document.getElementById('gp-qr-url-display');
+        if (urlDisplay) urlDisplay.textContent = destinoQr;
+
+        // Generar QR compacto en la tarjeta hero
         const qrContainer = document.getElementById('gp-qr-code');
-        const destinoQr = URL_DESCARGA_APK.trim() || window.location.href;
         if (window.QRCode && qrContainer) {
             new QRCode(qrContainer, {
                 text: destinoQr,
@@ -525,13 +705,28 @@
             });
         }
 
+        // Generar QR grande de alta nitidez para el modal ampliado
+        const qrLargeContainer = document.getElementById('gp-qr-code-large');
+        if (window.QRCode && qrLargeContainer) {
+            new QRCode(qrLargeContainer, {
+                text: destinoQr,
+                width: 280,
+                height: 280,
+                colorDark: '#000000',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        }
+
         // Botón Instalar ahora
         document.getElementById('btn-confirmar-descarga')?.addEventListener('click', () => {
             document.getElementById('modal-instalar').classList.remove('open');
-            if (URL_DESCARGA_APK.trim()) {
-                window.location.href = URL_DESCARGA_APK.trim();
+            const apkUrl = URL_DESCARGA_APK.trim();
+            if (apkUrl) {
+                window.location.href = apkUrl;
+                mostrarToast('Iniciando descarga de turismap.apk (33.4 MB)...');
             } else {
-                mostrarToast('Iniciando descarga de TurisMap v1.1.0...');
+                mostrarToast('Iniciando descarga de TurisMap v1.0.0...');
             }
         });
 
@@ -551,7 +746,24 @@
             });
             track.appendChild(card);
         });
+
+        // Cerrar modales con la tecla Escape
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.gp-modal-backdrop.open').forEach((m) => m.classList.remove('open'));
+            }
+        });
     });
+
+    function abrirModalQr() {
+        document.getElementById('modal-qr').classList.add('open');
+    }
+
+    function copiarEnlaceApk() {
+        const enlace = obtenerDestinoQr();
+        if (navigator.clipboard) navigator.clipboard.writeText(enlace).catch(() => {});
+        mostrarToast('Enlace directo del APK copiado.');
+    }
 
     let enListaDeseos = false;
     function mostrarToast(msg) {
@@ -576,6 +788,13 @@
         const oculto = body.style.display === 'none';
         body.style.display = oculto ? 'flex' : 'none';
         arrow.textContent = oculto ? '⌃' : '⌄';
+    }
+    function toggleDetallesSeguridad() {
+        const extra = document.getElementById('gp-safety-extra');
+        const btn = document.getElementById('btn-toggle-safety');
+        const oculto = extra.style.display === 'none';
+        extra.style.display = oculto ? 'block' : 'none';
+        btn.textContent = oculto ? 'Ocultar detalles' : 'Ver detalles';
     }
 </script>
 </body>
